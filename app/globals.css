@@ -540,8 +540,6 @@ body.is-dragging-course { user-select: none; -webkit-user-select: none; cursor: 
 
 /* ── 반응형 ─────────────────────────── */
 @media (max-width: 960px) {
-  .planned-workbench { grid-template-columns: 1fr; }
-  .planned-sidebar { position: static; max-height: none; }
   .b-viz-grid { grid-template-columns: 1fr; }
   .brand-lockup small { display: none; }
 }
@@ -733,8 +731,7 @@ button:where(.iv button[class^="iv-"], .iv-nav-item, .iv-views button, .iv-segme
   .iv .settings-stack { grid-template-columns: 1fr; }
 }
 @media (max-width: 960px) {
-  .iv .planned-workbench, .iv .docs-page { grid-template-columns: 1fr; }
-  .iv .planned-sidebar { max-height: none; border-right: 0; }
+  .iv .docs-page { grid-template-columns: 1fr; }
 }
 @media (max-width: 767px) {
   .iv .iv-nav { height: auto; flex-wrap: wrap; padding: 8px 12px; }
@@ -796,3 +793,31 @@ button:where(.iv button[class^="iv-"], .iv-nav-item, .iv-views button, .iv-segme
 .iv .status-segment button[aria-pressed="true"][data-status="이수"] { background: var(--green); color: #fff !important; }
 .iv .status-segment button[aria-pressed="true"][data-status="수강중"] { background: #e68a00; color: #fff !important; }
 .iv .status-segment button[aria-pressed="true"][data-status="예정"] { background: var(--blue); color: #fff !important; }
+
+/* 학기 배치: 개설학기·실제 학기 선택, 학기 기록 필터 */
+.offered-select, .calendar-select { border: 0; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.offered-select { max-width: 116px; height: 22px; padding: 0 4px; border-radius: 6px; }
+.calendar-select { margin-left: 6px; height: 22px; padding: 0 4px; border-radius: 6px; background-color: var(--fill2); color: var(--sub); }
+.calendar-select.is-shifted { background-color: var(--blue-soft); color: var(--blue-text); }
+.slot-course-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 3px; }
+.slot-conflict { font-style: normal; font-weight: 600; color: #b25e09; }
+.planned-sidebar__filter { display: grid; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
+.planned-sidebar__filter input { height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--fill2); font: inherit; font-size: 12px; color: var(--text); }
+
+@media (max-width: 1100px) {
+  .iv .planned-workbench { grid-template-columns: 250px minmax(0, 1fr); }
+  /* 메뉴 9개가 다 보이도록 앱 이름을 접고 간격을 줄인다 */
+  .iv .iv-nav .app-brand { font-size: 0; gap: 0; margin-right: 4px; }
+  .iv .iv-nav { padding: 0 10px; }
+  .iv .iv-nav-item { padding: 8px 5px; font-size: 13px !important; }
+  .iv .iv-nav .profile-actions .astryx-selector { min-width: 112px; max-width: 128px; }
+  .iv .save-pill { display: none; }
+  .iv .save-pill.save-pill--err { display: inline-flex; }
+}
+@media (max-width: 767px) {
+  .iv .planned-workbench { grid-template-columns: 1fr; }
+  .iv .planned-sidebar { position: static; max-height: none; border-right: 0; }
+}
+.offered-select, .calendar-select { -webkit-appearance: none; appearance: none; padding: 0 18px 0 7px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%236b7684' stroke-width='3'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 5px center; }
+.offered-select.is-overridden { box-shadow: inset 0 0 0 1px currentColor; }
+.calendar-tag { margin-left: 6px; padding: 2px 6px; border-radius: 6px; background: var(--blue-soft); color: var(--blue-text); font-style: normal; font-size: 11px; font-weight: 600; }

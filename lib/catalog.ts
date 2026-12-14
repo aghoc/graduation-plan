@@ -46,6 +46,8 @@ export type Course = {
   department?: string;
   primaryType?: "전필" | "전선";
   source: "primary" | "general" | "secondary" | "custom";
+  /** 나눠 듣는 과목(채플·경력개발)의 원래 과목 id. 학정번호가 같아도 회차마다 따로 셉니다. */
+  splitOf?: string;
 };
 
 export type CustomCourse = {
@@ -66,6 +68,10 @@ export type Profile = {
   overlapTimings: Record<string, OverlapTiming>;
   plannedYears: Record<string, PlannedYear>;
   plannedSemesters: Record<string, 1 | 2>;
+  /** 사용자가 직접 고친 개설 학기 */
+  offeredOverrides: Record<string, (1 | 2)[]>;
+  /** "학년-학기" 칸을 실제로 몇 학기에 다니는지 (엇복학). 기본값과 다른 칸만 저장 */
+  termSemesters: Record<string, 1 | 2>;
   customCourses: CustomCourse[];
   extraCredits: { current: number; planned: number; current3000: number; planned3000: number };
   certifications: { language: boolean; practical: boolean };
@@ -223,8 +229,8 @@ const secondaryRows = [
 const keyFor = (code: string, name: string) => code === "신설예정" ? `${code}:${name}` : code;
 export const levelFor = (code: string) => Number(code.match(/\d{4}/)?.[0] ?? 0);
 export const customCourseStatusId = (id: string) => `custom:${id}`;
-export const courseDedupKey = (course: Pick<Course, "id" | "code">) =>
-  course.code === "신설예정" ? course.id : course.code.trim().toUpperCase() || course.id;
+export const courseDedupKey = (course: Pick<Course, "id" | "code" | "splitOf">) =>
+  course.code === "신설예정" || course.splitOf ? course.id : course.code.trim().toUpperCase() || course.id;
 
 export const primaryCourses: Course[] = primaryRows.map(([code, name, credits, level, semester, type]) => ({
   id: keyFor(code, name),
@@ -239,17 +245,19 @@ export const primaryCourses: Course[] = primaryRows.map(([code, name, credits, l
   source: "primary",
 }));
 
-export const generalCourses: Course[] = generalRows.map(([code, name, credits, category, subcategory, semester]) => ({
-  id: `general:${keyFor(code, name)}`,
-  code,
-  name,
-  credits,
-  level: 1000,
-  semester,
-  category,
-  subcategory,
-  source: "general",
-}));
+/** 한 번에 듣지 않고 회차마다 따로 이수하는 과목: 채플 0.5학점 × 4, 경력개발 1학점 × 2 */
+const SPLIT_COUNTS: Readonly<Record<string, number>> = { YHA1002: 4, "경력개발": 2 };
+const splitIds = (baseId: string, count: number) => Array.from({ length: count }, (_, index) => `${baseId}#${index + 1}`);
+
+export const generalCourses: Course[] = generalRows.flatMap(([code, name, credits, category, subcategory, semester]) => {
+  const baseId = `general:${keyFor(code, name)}`;
+  const course: Course = { id: baseId, code, name, credits, level: 1000, semester, category, subcategory, source: "general" };
+  const count = SPLIT_COUNTS[code];
+  if (!count) return [course];
+  return splitIds(baseId, count).map((id, index) => ({
+    ...course, id, name: `${name} (${index + 1}/${count})`, credits: credits / count, splitOf: baseId,
+  }));
+});
 
 export const secondaryCourses: Course[] = secondaryRows.map(([code, name, credits, category, track, department, semester]) => ({
   id: keyFor(code, name),
@@ -387,11 +395,9 @@ export function createProfile(
     completedPrimary.forEach((id) => { statuses[id] = "이수"; });
     plannedPrimary.forEach((id) => { statuses[id] = "예정"; });
     completedGeneral.forEach((code) => {
-      const course = generalCourses.find((item) => item.code === code);
-      if (course) statuses[course.id] = "이수";
+      generalCourses.filter((item) => item.code === code).forEach((course) => { statuses[course.id] = "이수"; });
     });
-    const career = generalCourses.find((item) => item.code === "경력개발");
-    if (career) statuses[career.id] = "수강중";
+    generalCourses.filter((item) => item.code === "경력개발").forEach((course) => { statuses[course.id] = "수강중"; });
     const valueEthics = generalCourses.find((item) => item.code === "4영역");
     if (valueEthics) statuses[valueEthics.id] = "예정";
     plannedSecondary.forEach((id) => { statuses[id] = "예정"; });
@@ -407,6 +413,8 @@ export function createProfile(
     overlapTimings: useSample ? Object.fromEntries(overlapIds.map((id) => [id, "after" as const])) : {},
     plannedYears: {},
     plannedSemesters: {},
+    offeredOverrides: {},
+    termSemesters: {},
     customCourses: [],
     extraCredits: { current: 0, planned: 0, current3000: 0, planned3000: 0 },
     certifications: { language: false, practical: false },
@@ -422,6 +430,18 @@ export function switchProfileAdmissionYear(profile: Profile, admissionYear: Veri
     requirementSetId: rules.id,
     requirementVersion: rules.version,
   };
+}
+
+/** 상태는 모든 회차에, 학기 배치는 첫 회차에만 옮긴다. 회차 기록이 이미 있으면 그대로 둔다. */
+function expandSplitRecords(record: Record<string, unknown>, target: "all" | "first"): Record<string, unknown> {
+  const next = { ...record };
+  Object.entries(SPLIT_COUNTS).forEach(([code, count]) => {
+    const baseId = `general:${code}`;
+    const ids = splitIds(baseId, count);
+    if (!(baseId in record) || ids.some((id) => id in record)) return;
+    (target === "all" ? ids : ids.slice(0, 1)).forEach((id) => { next[id] = record[baseId]; });
+  });
+  return next;
 }
 
 /** Normalizes backup data so incomplete or older-version files cannot break the planner. */
@@ -455,18 +475,31 @@ export function normalizeProfileBackup(value: unknown): Profile {
     });
   profile.customCourses.forEach((course) => { profile.statuses[customCourseStatusId(course.id)] = "미이수"; });
 
-  Object.entries(value.statuses).forEach(([id, status]) => {
+  const statuses = expandSplitRecords(value.statuses, "all");
+  Object.entries(statuses).forEach(([id, status]) => {
     if (id in profile.statuses && isCourseStatus(status)) profile.statuses[id] = status;
   });
   profile.selectedTrack = isTrack(value.selectedTrack) ? value.selectedTrack : profile.selectedTrack;
   if (isRecord(value.plannedYears)) {
-    Object.entries(value.plannedYears).forEach(([id, year]) => {
+    Object.entries(expandSplitRecords(value.plannedYears, "first")).forEach(([id, year]) => {
       if (id in profile.statuses && isPlannedYear(year)) profile.plannedYears[id] = year;
     });
   }
   if (isRecord(value.plannedSemesters)) {
-    Object.entries(value.plannedSemesters).forEach(([id, semester]) => {
+    Object.entries(expandSplitRecords(value.plannedSemesters, "first")).forEach(([id, semester]) => {
       if (id in profile.statuses && (semester === 1 || semester === 2)) profile.plannedSemesters[id] = semester;
+    });
+  }
+  if (isRecord(value.offeredOverrides)) {
+    Object.entries(value.offeredOverrides).forEach(([id, list]) => {
+      if (!(id in profile.statuses) || !Array.isArray(list)) return;
+      const semesters = ([1, 2] as const).filter((semester) => list.includes(semester));
+      if (semesters.length) profile.offeredOverrides[id] = semesters;
+    });
+  }
+  if (isRecord(value.termSemesters)) {
+    Object.entries(value.termSemesters).forEach(([key, semester]) => {
+      if (/^[1-5]-[12]$/.test(key) && (semester === 1 || semester === 2)) profile.termSemesters[key] = semester;
     });
   }
   if (isRecord(value.overlapTimings)) {

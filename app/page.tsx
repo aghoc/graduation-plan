@@ -46,15 +46,25 @@ import {
 import { evaluate, type RequirementResult, type RequirementState } from "../lib/evaluate.ts";
 import { exportProfileJson, exportProfileXlsx, exportStaticPdf } from "../lib/export.ts";
 const GuideView = lazy(() => import("./guide/GuideView.tsx"));
-import { plannedTimetable, type PlannedCourse } from "../lib/planned.ts";
+import {
+  assignSlot,
+  canTake,
+  clearSlots,
+  offeredSemesters,
+  plannedTimetable,
+  RECORD_STATUSES,
+  setOfferedOverride,
+  setTermCalendar,
+  type PlannedCourse,
+} from "../lib/planned.ts";
 import { deleteProfile, getActiveProfileId, listProfiles, saveProfile, setActiveProfileId } from "../lib/storage.ts";
 import { GraduationDashboardCharts } from "./DashboardCharts.tsx";
 import { Tf } from "./Tossface.tsx";
 import { CourseSearch, SidePanel, StatusSegment, Ticker } from "./Shell.tsx";
 
-type View = "summary" | "planned" | "primary" | "secondary" | "custom" | "docs" | "settings" | "guide";
+type View = "summary" | "planned" | "record" | "primary" | "secondary" | "custom" | "docs" | "settings" | "guide";
 const views: Array<[View, string]> = [
-  ["summary", "홈"], ["planned", "학기별 예정"], ["primary", "의공학전공"], ["secondary", "2전공과목"],
+  ["summary", "홈"], ["planned", "학기별 예정"], ["record", "학기 기록"], ["primary", "의공학전공"], ["secondary", "2전공과목"],
   ["custom", "추가 과목"], ["docs", "원문 PDF"], ["settings", "설정"], ["guide", "사용방법"],
 ];
 type CourseFilter = "전체" | CourseStatus;
@@ -426,23 +436,15 @@ export default function Home() {
             }}
           />
         )}
-        {view === "planned" && (
+        {(view === "planned" || view === "record") && (
           <PlannedView
+            key={view}
+            mode={view}
             profile={profile}
-            onAssignSlot={(id, year, semester) => updateProfile((current) => {
-              const plannedYears = { ...current.plannedYears };
-              const plannedSemesters = { ...current.plannedSemesters };
-              if (year) plannedYears[id] = year;
-              else delete plannedYears[id];
-              if (semester) plannedSemesters[id] = semester;
-              else if (!year) delete plannedSemesters[id];
-              return { ...current, plannedYears, plannedSemesters };
-            })}
-            onClearAllSlots={() => updateProfile((current) => ({
-              ...current,
-              plannedYears: {},
-              plannedSemesters: {},
-            }))}
+            onAssignSlot={(id, year, semester) => updateProfile((current) => assignSlot(current, id, year, semester))}
+            onClearSlots={(ids) => updateProfile((current) => clearSlots(current, ids))}
+            onOffered={(id, semesters) => updateProfile((current) => setOfferedOverride(current, id, semesters))}
+            onTermCalendar={(year, semester, calendar) => updateProfile((current) => setTermCalendar(current, year, semester, calendar))}
           />
         )}
         {view === "primary" && (
@@ -691,11 +693,38 @@ function OnboardingView({
   );
 }
 
-function offeredTagFor(course: PlannedCourse): { label: string; tone: "first" | "second" | "both" | "unknown" } {
-  if (course.offeredSemesters.length === 2) return { label: "양 학기", tone: "both" };
-  if (course.offeredSemesters[0] === 1) return { label: "1학기 개설", tone: "first" };
-  if (course.offeredSemesters[0] === 2) return { label: "2학기 개설", tone: "second" };
-  return { label: "개설 미정", tone: "unknown" };
+function offeredValue(semesters: number[]) {
+  return semesters.length === 2 ? "both" : semesters[0] === 1 ? "1" : semesters[0] === 2 ? "2" : "none";
+}
+const offeredLabels: Record<string, string> = { "1": "1학기 개설", "2": "2학기 개설", both: "양 학기 개설", none: "개설 미정" };
+
+/* 개설학기를 직접 고치는 작은 선택 상자 */
+function OfferedSelect({ course, profile, onChange }: {
+  course: PlannedCourse;
+  profile: Profile;
+  onChange: (id: string, semesters: (1 | 2)[] | null) => void;
+}) {
+  const overridden = Boolean(profile.offeredOverrides[course.id]);
+  const value = offeredValue(course.offeredSemesters);
+  const base = offeredLabels[offeredValue(offeredSemesters(course))];
+  const tone = value === "1" ? "first" : value === "2" ? "second" : value === "both" ? "both" : "unknown";
+  return (
+    <select
+      className={`offered-select offered-pill offered-pill--${tone} ${overridden ? "is-overridden" : ""}`}
+      aria-label={`${course.name} 개설 학기`}
+      title="개설 학기가 바뀌었다면 직접 고쳐주세요"
+      value={overridden ? value : "default"}
+      onChange={(event) => {
+        const next = event.target.value;
+        onChange(course.id, next === "default" ? null : next === "both" ? [1, 2] : [next === "1" ? 1 : 2]);
+      }}
+    >
+      <option value="default">{base}{overridden ? " (편람)" : ""}</option>
+      <option value="1">1학기 개설</option>
+      <option value="2">2학기 개설</option>
+      <option value="both">양 학기 개설</option>
+    </select>
+  );
 }
 
 type DragSession = {
@@ -708,9 +737,10 @@ type DragSession = {
   active: boolean;
 };
 
-function canDropInSemester(course: PlannedCourse | null, semester: 1 | 2): boolean {
+/* 이미 들었거나 듣는 과목은 어느 학기든 놓을 수 있고, 예정 과목만 개설 학기를 따진다. */
+function canDropInSemester(course: PlannedCourse | null, calendar: 1 | 2): boolean {
   if (!course) return false;
-  return course.offeredSemesters.length !== 1 || course.offeredSemesters[0] === semester;
+  return course.status !== "예정" || canTake(course.offeredSemesters, calendar);
 }
 
 function resolveDropTargetAt(
@@ -728,7 +758,7 @@ function resolveDropTargetAt(
       const year = Number(yearStr);
       const sem = Number(semStr);
       if ((year === 1 || year === 2 || year === 3 || year === 4 || year === 5) && (sem === 1 || sem === 2)) {
-        if (canDropInSemester(course, sem)) {
+        if (canDropInSemester(course, element.dataset.calendar === "2" ? 2 : 1)) {
           return { key: slotKey, kind: "slot", year, semester: sem };
         }
         return null;
@@ -742,15 +772,29 @@ function resolveDropTargetAt(
 }
 
 function PlannedView({
+  mode,
   profile,
   onAssignSlot,
-  onClearAllSlots,
+  onClearSlots,
+  onOffered,
+  onTermCalendar,
 }: {
+  mode: "planned" | "record";
   profile: Profile;
   onAssignSlot: (id: string, year?: PlannedYear, semester?: 1 | 2) => void;
-  onClearAllSlots: () => void;
+  onClearSlots: (ids: string[]) => void;
+  onOffered: (id: string, semesters: (1 | 2)[] | null) => void;
+  onTermCalendar: (year: PlannedYear, semester: 1 | 2, calendar: 1 | 2) => void;
 }) {
-  const board = plannedTimetable(profile);
+  const record = mode === "record";
+  const board = plannedTimetable(profile, record ? RECORD_STATUSES : ["예정"]);
+  const [statusFilter, setStatusFilter] = useState<"전체" | CourseStatus>("전체");
+  const [search, setSearch] = useState("");
+  const [confirmClear, setConfirmClear] = useState(false);
+  const needle = search.trim().toLowerCase();
+  const waiting = board.unassigned.filter((course) =>
+    (statusFilter === "전체" || course.status === statusFilter) && `${course.code} ${course.name}`.toLowerCase().includes(needle));
+  const placedIds = board.rows.flatMap((row) => [...row.first, ...row.second]).map((course) => course.id);
   const [drag, setDrag] = useState<DragSession | null>(null);
   const [hoverTarget, setHoverTarget] = useState<string | null>(null);
   const dragRef = useRef<DragSession | null>(null);
@@ -786,8 +830,7 @@ function PlannedView({
       if (event && current?.active) {
         const target = resolveDropTargetAt(event.clientX, event.clientY, current.course, current.origin);
         if (target?.kind === "slot") {
-          const canChooseSemester = current.course.offeredSemesters.length !== 1;
-          assignRef.current(current.course.id, target.year, canChooseSemester ? target.semester : undefined);
+          assignRef.current(current.course.id, target.year, target.semester);
         } else if (target?.kind === "sidebar") {
           assignRef.current(current.course.id, undefined, undefined);
         }
@@ -821,7 +864,7 @@ function PlannedView({
     origin: "sidebar" | "board",
   ) => {
     if (event.button !== 0) return;
-    if ((event.target as HTMLElement).closest("button")) return;
+    if ((event.target as HTMLElement).closest("button, select, input")) return;
     const session: DragSession = {
       course,
       origin,
@@ -862,6 +905,11 @@ function PlannedView({
                   <span>
                     <span className="code-cell">{course.code}</span> · {course.sources.join(" · ")}
                   </span>
+                  <span className="slot-course-tags">
+                    {record && <CourseStatusPill status={course.status} />}
+                    {course.status === "예정" && <OfferedSelect course={course} profile={profile} onChange={onOffered} />}
+                    {course.conflict && <em className="slot-conflict">이 학기에는 개설되지 않아요</em>}
+                  </span>
                 </div>
               </div>
               <div className="slot-course-actions">
@@ -871,7 +919,7 @@ function PlannedView({
                   className="slot-remove-btn"
                   aria-label={`${course.name} 배정 해제`}
                   title="미배정으로 되돌리기"
-                  onClick={() => onAssignSlot(course.id, undefined, undefined)}
+                  onClick={() => onAssignSlot(course.id)}
                 >
                   <X size={14} />
                 </button>
@@ -887,19 +935,29 @@ function PlannedView({
     <section className="page-content planned-workbench-page">
       <header className="page-heading">
         <span>
-          <h1>학기별 예정 과목</h1>
+          <h1>{record ? "학기 기록" : "학기별 예정 과목"}</h1>
           <p>
             {profile.name} · 전체 {board.totalCount}과목 ({board.totalCredits}학점) · 배정 완료 {board.assignedCount}과목 / 미배정 {board.unassigned.length}과목
           </p>
+          {record && <p>들은 과목과 들을 과목을 내 학년·학기에 놓아보세요. 엇복학이라면 바뀌는 칸에서 실제 학기를 고르면 뒤 학기도 번갈아 맞춰져요.</p>}
         </span>
         <div className="planned-head-right">
           {board.assignedCount > 0 && (
-            <button type="button" className="p-btn p-btn--sm p-btn--secondary" onClick={onClearAllSlots}>
-              전체 배정 초기화
+            <button
+              type="button"
+              className="p-btn p-btn--sm p-btn--secondary"
+              onBlur={() => setConfirmClear(false)}
+              onClick={() => {
+                if (!confirmClear) { setConfirmClear(true); return; }
+                setConfirmClear(false);
+                onClearSlots(placedIds);
+              }}
+            >
+              {confirmClear ? "한 번 더 누르면 초기화" : "전체 배정 초기화"}
             </button>
           )}
           <span className="planned-total">
-            <small>전체 예정 학점</small>
+            <small>{record ? "전체 학점" : "전체 예정 학점"}</small>
             <strong>{board.totalCredits}<small>학점</small></strong>
           </span>
         </div>
@@ -909,7 +967,7 @@ function PlannedView({
         <aside
           className={`planned-sidebar surface-card ${dragOrigin === "board" ? "is-return-zone" : ""} ${hoverTarget === "sidebar" ? "is-drag-over" : ""}`}
           data-drop-zone="sidebar"
-          aria-label="미배정 예정 과목"
+          aria-label="미배정 과목"
         >
           <header className="planned-sidebar__head">
             <div>
@@ -921,25 +979,35 @@ function PlannedView({
             </span>
           </header>
 
+          {record && (
+            <div className="planned-sidebar__filter">
+              <input type="search" value={search} placeholder="과목명·학정번호 검색" aria-label="미배정 과목 검색" onChange={(event) => setSearch(event.target.value)} />
+              <div className="iv-segment" role="group" aria-label="이수 상태">
+                {(["전체", ...RECORD_STATUSES] as const).map((option) => (
+                  <button key={option} type="button" aria-pressed={statusFilter === option} onClick={() => setStatusFilter(option)}>{option}</button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {dragOrigin === "board" && (
             <div className="sidebar-drop-banner">여기에 놓으면 미배정으로 되돌려요</div>
           )}
 
           {board.totalCount === 0 ? (
             <div className="planned-sidebar__empty">
-              <p>예정으로 지정한 과목이 없어요.</p>
-              <small>의공학전공·2전공과목 표에서 상태를 &apos;예정&apos;으로 바꾸면 여기에 모입니다.</small>
+              <p>{record ? "이수·수강중·예정 과목이 없어요." : "예정으로 지정한 과목이 없어요."}</p>
+              <small>{`의공학전공·2전공과목 표에서 상태를 ${record ? "바꾸면" : "'예정'으로 바꾸면"} 여기에 모입니다.`}</small>
             </div>
           ) : board.unassigned.length === 0 ? (
             <div className="planned-sidebar__empty planned-sidebar__done">
               <Check size={20} />
-              <p>모든 예정 과목을 배정했어요</p>
+              <p>모든 과목을 배정했어요</p>
               <small>오른쪽 시간표에서 ×를 누르거나 이쪽으로 끌어놓으면 다시 되돌릴 수 있어요.</small>
             </div>
           ) : (
             <ul className="unassigned-list">
-              {board.unassigned.map((course) => {
-                const tag = offeredTagFor(course);
+              {waiting.map((course) => {
                 const isBeingDragged = draggingCourse?.id === course.id;
                 return (
                   <li
@@ -955,7 +1023,8 @@ function PlannedView({
                       <span className="unassigned-card__credits">{course.credits}학점</span>
                     </div>
                     <div className="unassigned-card__meta">
-                      <span className={`offered-pill offered-pill--${tag.tone}`}>{tag.label}</span>
+                      {record && <CourseStatusPill status={course.status} />}
+                      {course.status === "예정" && <OfferedSelect course={course} profile={profile} onChange={onOffered} />}
                       <span className="code-cell">{course.code}</span>
                       <span>{course.sources.join(" · ")}</span>
                     </div>
@@ -975,11 +1044,11 @@ function PlannedView({
               </header>
               <div className="year-row-card__grid">
                 {([
-                  { sem: 1 as const, courses: row.first, credits: row.firstCredits },
-                  { sem: 2 as const, courses: row.second, credits: row.secondCredits },
-                ]).map(({ sem, courses, credits }) => {
+                  { sem: 1 as const, courses: row.first, credits: row.firstCredits, calendar: row.firstCalendar },
+                  { sem: 2 as const, courses: row.second, credits: row.secondCredits, calendar: row.secondCalendar },
+                ]).map(({ sem, courses, credits, calendar }) => {
                   const slotKey = `${row.year}-${sem}`;
-                  const allowed = canDropInSemester(draggingCourse, sem);
+                  const allowed = canDropInSemester(draggingCourse, calendar);
                   const isOver = hoverTarget === slotKey;
                   const slotClass = [
                     "semester-slot",
@@ -987,9 +1056,24 @@ function PlannedView({
                     isOver ? "is-drag-over" : "",
                   ].filter(Boolean).join(" ");
                   return (
-                    <div key={slotKey} className={slotClass} data-slot={slotKey}>
+                    <div key={slotKey} className={slotClass} data-slot={slotKey} data-calendar={calendar}>
                       <header className="semester-slot__head">
-                        <span className="semester-slot__title">{sem}학기</span>
+                        <span className="semester-slot__title">
+                          {sem}학기
+                          {record ? (
+                            <select
+                              className={`calendar-select ${calendar === sem ? "" : "is-shifted"}`}
+                              aria-label={`${row.label} ${sem}학기를 실제로 다니는 학기`}
+                              value={calendar}
+                              onChange={(event) => onTermCalendar(row.year, sem, event.target.value === "1" ? 1 : 2)}
+                            >
+                              <option value={1}>실제 1학기</option>
+                              <option value={2}>실제 2학기</option>
+                            </select>
+                          ) : calendar !== sem && (
+                            <em className="calendar-tag">실제 {calendar}학기</em>
+                          )}
+                        </span>
                         <span className="semester-slot__meta">{courses.length}과목 · <strong>{credits}학점</strong></span>
                       </header>
                       {renderSlotCourses(courses, row.year, sem)}
@@ -1534,7 +1618,7 @@ function CourseTable({
                         </span>
                       </span>
                     </th>
-                    <td className="muted-cell">{course.semester || course.department || "-"}</td>
+                    <td className="muted-cell">{profile.offeredOverrides[course.id] ? `${profile.offeredOverrides[course.id].join("·")}학기 (직접 수정)` : course.semester || course.department || "-"}</td>
                     <td className="num-cell">{course.credits}</td>
                     <td className="control-cell">
                       <StatusSegment value={status} label={`${course.name} 이수여부`} onChange={(value) => onStatus(course, value)} />
