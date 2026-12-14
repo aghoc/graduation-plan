@@ -1,4 +1,32 @@
+import {
+  DEFAULT_ADMISSION_YEAR,
+  isVerifiedAdmissionYear,
+  ruleSetForId,
+  ruleSetForYear,
+  type RequirementRuleSet,
+  type VerifiedAdmissionYear,
+} from "./rules.ts";
+
+export type { OfficialDocument, OfficialDocumentId, RequirementRuleSet, VerifiedAdmissionYear } from "./rules.ts";
+export {
+  DEFAULT_ADMISSION_YEAR,
+  OFFICIAL_DOCUMENTS,
+  REQUIREMENT_RULE_SETS,
+  RULE_SCHEMA_VERSION,
+  VERIFIED_ADMISSION_YEARS,
+  documentIdForYear,
+  isVerifiedAdmissionYear,
+  ruleSetForId,
+  ruleSetForYear,
+} from "./rules.ts";
+
 export type CourseStatus = "미이수" | "이수" | "수강중" | "예정";
+export type OverlapTiming = "before" | "after";
+export type PlannedYear = 1 | 2 | 3 | 4 | 5;
+export const PLANNED_YEARS: readonly PlannedYear[] = [1, 2, 3, 4, 5];
+export const isPlannedYear = (value: unknown): value is PlannedYear =>
+  value === 1 || value === 2 || value === 3 || value === 4 || value === 5;
+export const plannedYearLabel = (year: PlannedYear) => (year === 5 ? "추가학기" : `${year}학년`);
 export type Track =
   | "의료 AI 솔루션개발 Track"
   | "의료 데이터 분석 Track"
@@ -8,6 +36,8 @@ export type Course = {
   id: string;
   code: string;
   name: string;
+  historicalNames?: string[];
+  cohortNote?: string;
   credits: number;
   level: number;
   semester?: string;
@@ -28,14 +58,24 @@ export type CustomCourse = {
 export type Profile = {
   id: string;
   name: string;
+  admissionYear: VerifiedAdmissionYear;
+  requirementSetId: string;
+  requirementVersion: string;
   selectedTrack: Track;
   statuses: Record<string, CourseStatus>;
+  overlapTimings: Record<string, OverlapTiming>;
+  plannedYears: Record<string, PlannedYear>;
+  plannedSemesters: Record<string, 1 | 2>;
   customCourses: CustomCourse[];
   extraCredits: { current: number; planned: number; current3000: number; planned3000: number };
   certifications: { language: boolean; practical: boolean };
   updatedAt: string;
 };
 
+/**
+ * Master primary course catalog across verified cohorts (2021, 2022, 2025).
+ * Offered semesters reflect the latest verified curriculum table (2025) rather than historical entry-year tables.
+ */
 const primaryRows = [
   ["MBE2003", "인체생리학", 3, 2000, "1", "전필"],
   ["MBE2004", "회로이론및실습", 3, 2000, "1", "전필"],
@@ -56,7 +96,7 @@ const primaryRows = [
   ["MBE3029", "디지탈신호처리", 3, 3000, "1", "전선"],
   ["MEE3014", "의료전자시스템및실험", 3, 3000, "1", "전선"],
   ["MBE3058", "의공데이터분석", 3, 3000, "1", "전선"],
-  ["MBE3039", "생화학", 3, 3000, "1", "전선"],
+  ["MBE3039", "생화학", 3, 3000, "2", "전선"],
   ["MBE3045", "바이오기계공학", 3, 3000, "1", "전선"],
   ["MRE4004", "유한요소해석", 3, 4000, "1", "전선"],
   ["MBE3028", "마이크로프로세서및실험", 3, 3000, "2", "전선"],
@@ -72,7 +112,7 @@ const primaryRows = [
   ["MBE4010", "바이오멤스의응용", 3, 4000, "1", "전선"],
   ["MEE4004", "의광학응용", 3, 4000, "1", "전선"],
   ["MRE4007", "생체재료", 3, 4000, "1", "전선"],
-  ["MRE4010", "뇌신경공학", 3, 4000, "2", "전선"],
+  ["MRE4010", "뇌신경공학", 3, 4000, "1", "전선"],
   ["MEE4008", "고급Visual프로그래밍", 3, 4000, "2", "전선"],
   ["MRE4002", "의료영상학2", 3, 4000, "2", "전선"],
   ["MBE3041", "기업실무(1)P", 1, 3000, "1,2", "전선"],
@@ -83,7 +123,24 @@ const primaryRows = [
   ["MBE4014", "학부연구(2)P", 2, 4000, "1,2", "전선"],
   ["MBE4015", "학부연구(3)P", 2, 4000, "1,2", "전선"],
   ["MBE4016", "학부연구(4)P", 2, 4000, "1,2", "전선"],
+  // 2025 curriculum additions
+  ["MBE3053", "의공종합설계실험1", 3, 3000, "1", "전선"],
+  ["MBE3063", "의광학시스템설계", 3, 3000, "2", "전선"],
+  ["MBE3064", "STEAM종합설계", 3, 3000, "1,2", "전선"],
+  // 2021 curriculum historical codes
+  ["MBE4004", "유한요소해석", 3, 4000, "1", "전선"],
+  ["MBE3057", "국내의료기기인허가", 3, 3000, "1", "전선"],
+  ["MBE3056", "국외의료기기인허가및품질관리", 3, 3000, "2", "전선"],
 ] as const;
+
+const COURSE_NAME_HISTORY: Readonly<Record<string, readonly string[]>> = {
+  MBE2015: ["디지털시스템", "디지털시스템및실험"],
+  MRE3004: ["CAD", "CAD종합설계"],
+  MRE4002: ["의료영상학2", "초음파의료기기"],
+};
+
+const ACTIVE_ADDITION_CODES_2025 = new Set(["MBE3053", "MBE3063", "MBE3064"]);
+const HISTORICAL_CODES_2021 = new Set(["MBE4004", "MBE3057", "MBE3056"]);
 
 const generalRows = [
   ["YHA1002", "채플", 2, "교양기초", "필수", "1-1, 1-2, 2-1, 2-2"],
@@ -166,26 +223,116 @@ const secondaryRows = [
 const keyFor = (code: string, name: string) => code === "신설예정" ? `${code}:${name}` : code;
 export const levelFor = (code: string) => Number(code.match(/\d{4}/)?.[0] ?? 0);
 export const customCourseStatusId = (id: string) => `custom:${id}`;
+export const courseDedupKey = (course: Pick<Course, "id" | "code">) =>
+  course.code === "신설예정" ? course.id : course.code.trim().toUpperCase() || course.id;
 
 export const primaryCourses: Course[] = primaryRows.map(([code, name, credits, level, semester, type]) => ({
-  id: keyFor(code, name), code, name, credits, level, semester, category: "의공학전공",
-  primaryType: type, source: "primary",
+  id: keyFor(code, name),
+  code,
+  name,
+  historicalNames: COURSE_NAME_HISTORY[code] ? [...COURSE_NAME_HISTORY[code]] : undefined,
+  credits,
+  level,
+  semester,
+  category: "의공학전공",
+  primaryType: type,
+  source: "primary",
 }));
 
 export const generalCourses: Course[] = generalRows.map(([code, name, credits, category, subcategory, semester]) => ({
-  id: `general:${keyFor(code, name)}`, code, name, credits, level: 1000, semester, category, subcategory,
+  id: `general:${keyFor(code, name)}`,
+  code,
+  name,
+  credits,
+  level: 1000,
+  semester,
+  category,
+  subcategory,
   source: "general",
 }));
 
 export const secondaryCourses: Course[] = secondaryRows.map(([code, name, credits, category, track, department, semester]) => ({
-  id: keyFor(code, name), code, name, credits, level: levelFor(code), semester, category,
-  subcategory: track || undefined, department, source: "secondary",
+  id: keyFor(code, name),
+  code,
+  name,
+  historicalNames: COURSE_NAME_HISTORY[code] ? [...COURSE_NAME_HISTORY[code]] : undefined,
+  credits,
+  level: levelFor(code),
+  semester,
+  category,
+  subcategory: track || undefined,
+  department,
+  source: "secondary",
 }));
+
+export function resolveRuleSet(profile: Pick<Profile, "admissionYear" | "requirementSetId">): RequirementRuleSet {
+  return ruleSetForId(profile.requirementSetId) ?? ruleSetForYear(profile.admissionYear);
+}
+
+/**
+ * Returns primary courses localized to the profile's admission year while preserving any
+ * recorded legacy/other-cohort courses so switching cohorts never silently drops credits.
+ */
+export function primaryCoursesFor(profile: Profile): Course[] {
+  const rules = resolveRuleSet(profile);
+  const cohortSet = new Set(rules.cohortPrimaryCodes);
+  return primaryCourses
+    .filter((course) => {
+      const hasRecordedStatus = (profile.statuses[course.id] ?? "미이수") !== "미이수";
+      if (hasRecordedStatus) return true;
+      if (cohortSet.has(course.code)) return true;
+      if (ACTIVE_ADDITION_CODES_2025.has(course.code)) return true;
+      return false;
+    })
+    .map((course) => {
+      const displayName = rules.courseDisplayNames[course.code] ?? course.name;
+      const otherNames = (course.historicalNames ?? []).filter((item) => item !== displayName);
+      let cohortNote: string | undefined;
+      if (!cohortSet.has(course.code) && ACTIVE_ADDITION_CODES_2025.has(course.code)) {
+        cohortNote = "2025 신설";
+      } else if (HISTORICAL_CODES_2021.has(course.code) && rules.admissionYear !== 2021) {
+        cohortNote = "2021 원문 과목";
+      } else if (course.code === "MBE4004" && rules.admissionYear === 2021) {
+        cohortNote = "2021 표기 (2022~: MRE4004)";
+      } else if (otherNames.length > 0) {
+        cohortNote = `변경 이력: ${otherNames.join(" / ")}`;
+      }
+      return {
+        ...course,
+        name: displayName,
+        cohortNote,
+      };
+    });
+}
+
+export function secondaryCoursesFor(profile: Profile): Course[] {
+  const rules = resolveRuleSet(profile);
+  return secondaryCourses.map((course) => {
+    const displayName = rules.courseDisplayNames[course.code] ?? course.name;
+    const otherNames = (course.historicalNames ?? []).filter((item) => item !== displayName);
+    let cohortNote: string | undefined;
+    if (course.code === "신설예정") {
+      cohortNote = "개설·학정번호 미확정";
+    } else if (otherNames.length > 0) {
+      cohortNote = `변경 이력: ${otherNames.join(" / ")}`;
+    }
+    return {
+      ...course,
+      name: displayName,
+      cohortNote,
+    };
+  });
+}
 
 export function customCoursesFor(profile: Profile): Course[] {
   return profile.customCourses.map((course) => ({
-    id: customCourseStatusId(course.id), code: course.code, name: course.name, credits: course.credits,
-    level: levelFor(course.code), category: "추가 과목", source: "custom",
+    id: customCourseStatusId(course.id),
+    code: course.code,
+    name: course.name,
+    credits: course.credits,
+    level: levelFor(course.code),
+    category: "추가 과목",
+    source: "custom",
   }));
 }
 
@@ -226,7 +373,12 @@ const plannedSecondary = [
   "MAI2002", "SWE2010", "SWE3016", "SWE4003", "SWE4015", "SWE3006", "SWE3022", "ASD3005",
 ];
 
-export function createProfile(name = "내 계획", useSample = true): Profile {
+export function createProfile(
+  name = "내 계획",
+  useSample = false,
+  admissionYear: VerifiedAdmissionYear = DEFAULT_ADMISSION_YEAR,
+): Profile {
+  const rules = ruleSetForYear(admissionYear);
   const statuses: Record<string, CourseStatus> = {};
   [...primaryCourses, ...generalCourses, ...secondaryCourses].forEach((course) => {
     statuses[course.id] = "미이수";
@@ -247,8 +399,14 @@ export function createProfile(name = "내 계획", useSample = true): Profile {
   return {
     id: crypto.randomUUID(),
     name,
+    admissionYear: rules.admissionYear,
+    requirementSetId: rules.id,
+    requirementVersion: rules.version,
     selectedTrack: "의료 AI 솔루션개발 Track",
     statuses,
+    overlapTimings: useSample ? Object.fromEntries(overlapIds.map((id) => [id, "after" as const])) : {},
+    plannedYears: {},
+    plannedSemesters: {},
     customCourses: [],
     extraCredits: { current: 0, planned: 0, current3000: 0, planned3000: 0 },
     certifications: { language: false, practical: false },
@@ -256,18 +414,35 @@ export function createProfile(name = "내 계획", useSample = true): Profile {
   };
 }
 
-/** Normalizes backup data so incomplete files cannot break the planner. */
+export function switchProfileAdmissionYear(profile: Profile, admissionYear: VerifiedAdmissionYear): Profile {
+  const rules = ruleSetForYear(admissionYear);
+  return {
+    ...profile,
+    admissionYear: rules.admissionYear,
+    requirementSetId: rules.id,
+    requirementVersion: rules.version,
+  };
+}
+
+/** Normalizes backup data so incomplete or older-version files cannot break the planner. */
 export function normalizeProfileBackup(value: unknown): Profile {
   if (!isRecord(value) || typeof value.name !== "string" || !value.name.trim() || !isRecord(value.statuses)) {
     throw new Error("invalid profile backup");
   }
 
-  const profile = createProfile(value.name.trim(), false);
+  const resolvedRule =
+    (isVerifiedAdmissionYear(value.admissionYear) ? ruleSetForYear(value.admissionYear) : undefined) ??
+    ruleSetForId(value.requirementSetId) ??
+    ruleSetForYear(DEFAULT_ADMISSION_YEAR);
+
+  const profile = createProfile(value.name.trim(), false, resolvedRule.admissionYear);
   const importedCustomCourses = Array.isArray(value.customCourses) ? value.customCourses : [];
   const importedExtraCredits = isRecord(value.extraCredits) ? value.extraCredits : {};
   const importedCertifications = isRecord(value.certifications) ? value.certifications : {};
 
-  const existingCodes = new Set([...primaryCourses, ...generalCourses, ...secondaryCourses].map((course) => course.code.trim().toUpperCase()));
+  const existingCodes = new Set(
+    [...primaryCourses, ...generalCourses, ...secondaryCourses].map((course) => course.code.trim().toUpperCase()),
+  );
   const customCodes = new Set<string>();
   profile.customCourses = importedCustomCourses
     .filter(validCustomCourse)
@@ -284,6 +459,21 @@ export function normalizeProfileBackup(value: unknown): Profile {
     if (id in profile.statuses && isCourseStatus(status)) profile.statuses[id] = status;
   });
   profile.selectedTrack = isTrack(value.selectedTrack) ? value.selectedTrack : profile.selectedTrack;
+  if (isRecord(value.plannedYears)) {
+    Object.entries(value.plannedYears).forEach(([id, year]) => {
+      if (id in profile.statuses && isPlannedYear(year)) profile.plannedYears[id] = year;
+    });
+  }
+  if (isRecord(value.plannedSemesters)) {
+    Object.entries(value.plannedSemesters).forEach(([id, semester]) => {
+      if (id in profile.statuses && (semester === 1 || semester === 2)) profile.plannedSemesters[id] = semester;
+    });
+  }
+  if (isRecord(value.overlapTimings)) {
+    Object.entries(value.overlapTimings).forEach(([id, timing]) => {
+      if (overlapIds.includes(id) && (timing === "before" || timing === "after")) profile.overlapTimings[id] = timing;
+    });
+  }
   profile.extraCredits = {
     current: nonNegativeNumber(importedExtraCredits.current),
     planned: nonNegativeNumber(importedExtraCredits.planned),
@@ -295,6 +485,17 @@ export function normalizeProfileBackup(value: unknown): Profile {
     practical: importedCertifications.practical === true,
   };
   return profile;
+}
+
+export function parseBackupEnvelope(parsed: unknown): { profile: Profile; notice?: string } {
+  if (!isRecord(parsed)) throw new Error("invalid backup envelope");
+  const rawProfile = isRecord(parsed.profile) ? parsed.profile : parsed;
+  const hadExplicitYear = isVerifiedAdmissionYear(rawProfile.admissionYear) || Boolean(ruleSetForId(rawProfile.requirementSetId));
+  const profile = normalizeProfileBackup(rawProfile);
+  const notice = hadExplicitYear
+    ? undefined
+    : "입학연도 정보가 없는 이전 버전 백업이어서 기존 기준인 2022학번으로 복원했어요. 설정에서 학번을 바꿀 수 있어요.";
+  return { profile, notice };
 }
 
 /** Migrates locally saved profiles while dropping legacy manual-recognition data. */

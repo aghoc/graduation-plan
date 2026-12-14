@@ -7,6 +7,7 @@ const desktopDirectory = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   root: desktopDirectory,
+  publicDir: resolve(desktopDirectory, "../public"),
   base: "./",
   plugins: [react()],
   server: {

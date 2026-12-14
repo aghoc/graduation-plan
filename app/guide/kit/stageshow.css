@@ -1,0 +1,6 @@
+/* 이 앱의 예시 화면이 쓰는 스타일만 불러온다. */
+@import "./cursor.css";
+@import "./keys.css";
+@import "./motion/Collapse.css";
+@import "./motion/Roll.css";
+@import "./stage.css";

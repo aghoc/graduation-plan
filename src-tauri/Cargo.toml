@@ -1,6 +1,6 @@
 [package]
 name = "graduation-planner"
-version = "0.1.0"
+version = "0.2.0"
 description = "Yonsei Mirae graduation requirements planner"
 authors = ["Graduation Planner"]
 edition = "2021"
@@ -9,4 +9,5 @@ edition = "2021"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+rfd = "0.17"
 tauri = { version = "2", features = [] }
