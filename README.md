@@ -33,6 +33,14 @@
 | 필수·선택을 묶어 보여주고, 누르면 바로 계산해요 | 예정 과목을 끌어다 학년·학기에 배정해요 |
 
 <div align="center">
+<img src="docs/screenshots/record.png" width="700" alt="들은 과목까지 학기에 배치하는 학기 기록 화면">
+<br>
+<sub><b>학기 기록</b>: 이수·수강중·예정 과목을 내 학년·학기에 놓아보고, 엇복학이면 실제 학기를 바꿔요</sub>
+</div>
+
+<br>
+
+<div align="center">
 <img src="docs/screenshots/guide.png" width="700" alt="앱 안의 움직이는 사용방법 페이지">
 <br>
 <sub>앱 안의 <b>사용방법</b> 페이지에서 움직이는 예시로 익힐 수 있어요</sub>
