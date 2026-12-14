@@ -5,7 +5,7 @@
 
 * { box-sizing: border-box; }
 
-/* 토스증권 웹 화면 결의 디자인 토큰 (toss-invest-style). 밝은 테마 전용. */
+/* 화면 디자인 토큰. 밝은 테마 전용. */
 :root {
   --p-font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
     "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
@@ -598,7 +598,7 @@ body.is-dragging-course { user-select: none; -webkit-user-select: none; cursor: 
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 
-/* ══ 토스증권 틀 (invest.css 위에 얹는 앱 전용 규칙) ══ */
+/* ══ 앱 틀 (invest.css 위에 얹는 앱 전용 규칙) ══ */
 .app-shell.iv { min-height: 0; font-variant-numeric: tabular-nums; }
 button:where(.iv button[class^="iv-"], .iv-nav-item, .iv-views button, .iv-segment button, .iv-rail button, .iv-dialog button, .screener-nav button, .row-button) {
   border: 0; background: none; color: inherit; font: inherit; cursor: pointer;

@@ -1,5 +1,5 @@
-/* toss-invest-style 스킬의 invest.css. Astryx 부품을 덮지 않도록 전역 리셋만 뺐다. */
-/* toss-invest-style: fixed-shell trading UI. Tokens are role based (light / dark).
+/* 앱 틀 스타일. Astryx 부품을 덮지 않도록 전역 리셋은 두지 않는다.
+   Fixed-shell UI. Tokens are role based (light / dark).
    Change the brand colour by overriding --blue; never hard-code colours in screens. */
 .iv {
   margin: 0; font-variant-numeric: tabular-nums;

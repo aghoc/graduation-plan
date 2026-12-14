@@ -1,6 +1,6 @@
 "use client";
 
-/* 토스증권 웹 틀의 부품: 관심 패널·레일, 하단 티커, 과목 검색 창, 상태 세그먼트. 표시 전용이다. */
+/* 앱 틀의 부품: 관심 패널·레일, 하단 티커, 과목 검색 창, 상태 세그먼트. 표시 전용이다. */
 import { useEffect, useState } from "react";
 import { emojiForRequirement, Tf } from "./Tossface.tsx";
 import { statusOptions, type Course, type CourseStatus } from "../lib/catalog.ts";
