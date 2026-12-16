@@ -23,8 +23,8 @@
 .gd-total { display: flex; align-items: center; gap: 8px; }
 .gd-total b { display: block; min-width: 3ch; color: rgba(26, 31, 41, 0.92); font-size: 15px; text-align: center; }
 .gd-body { padding: 10px 14px; }
-.gd-group { display: flex; align-items: center; gap: 8px; height: 30px; margin: 4px 0; padding: 0 12px; border-radius: 8px; background: #f1f3f6; box-shadow: inset 4px 0 0 #8b95a1; font-weight: 800; }
-.gd-group--required { background: #ebf4ff; box-shadow: inset 4px 0 0 #3182f6; }
+.gd-group { display: flex; align-items: center; gap: 8px; height: 30px; margin: 4px 0; padding: 0 12px; border-radius: 8px; background: #f1f3f6; font-weight: 800; }
+.gd-group--required { background: #ebf4ff; }
 .gd-group small { color: rgba(22, 31, 46, 0.6); font-weight: 600; }
 .gd-row { will-change: transform; display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 10px; border-radius: 10px; transition: background 0.3s; }
 .gd-row[data-wash] { background: #eef8f3; }
