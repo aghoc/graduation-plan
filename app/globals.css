@@ -1012,3 +1012,6 @@ body .app-shell.iv .table-section .course-table tbody td:first-child,
 body .app-shell.iv .table-section .course-table .group-row th { padding-left: 12px; }
 body .app-shell.iv .table-section .course-table tbody td:first-child { border-radius: 8px 0 0 8px; }
 body .app-shell.iv .table-section .course-table tbody tr:not(.group-row) > :last-child { border-radius: 0 8px 8px 0; }
+/* 묶음 머리의 투명한 위 테두리(10px)까지 색이 칠해져 글자가 아래로 쏠렸다. 간격은 빈 줄로 둔다 */
+body .app-shell.iv .table-section .data-table .group-row th { height: 36px; padding-block: 0; border-top: 0; vertical-align: middle; line-height: 20px; }
+.app-shell .course-table tbody.course-group::before { content: ""; display: table-row; height: 8px; }
