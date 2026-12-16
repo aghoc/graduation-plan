@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Search } from "lucide-react";
+import { Tf } from "./Tossface.tsx";
 import { statusOptions, type Course, type CourseStatus } from "../lib/catalog.ts";
 import type { evaluate, RequirementState } from "../lib/evaluate.ts";
 
@@ -40,7 +41,7 @@ export function AttentionList({ report, onDetail }: { report: Report; onDetail: 
             </li>
           ))}
         </ul>
-      ) : <p>모든 요건이 충족·충족예정이에요.</p>}
+      ) : <p>모든 요건이 충족·충족예정이에요 <Tf>🎉</Tf></p>}
     </section>
   );
 }

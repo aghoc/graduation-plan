@@ -60,7 +60,7 @@ import {
 } from "../lib/planned.ts";
 import { deleteProfile, getActiveProfileId, listProfiles, saveProfile, setActiveProfileId } from "../lib/storage.ts";
 import { GraduationDashboardCharts } from "./DashboardCharts.tsx";
-import { Tf } from "./Tossface.tsx";
+import { emojiForRequirement, Tf } from "./Tossface.tsx";
 import { AttentionList, CourseSearch, StatusSegment } from "./Shell.tsx";
 
 type View = "summary" | "planned" | "record" | "primary" | "secondary" | "custom" | "docs" | "settings" | "guide";
@@ -945,7 +945,7 @@ function PlannedView({
     <section className="page-content planned-workbench-page">
       <header className="page-heading">
         <span>
-          <h1>{record ? "학기 기록" : "학기별 예정 과목"}</h1>
+          <h1><Tf>{record ? "📒" : "🗓️"}</Tf> {record ? "학기 기록" : "학기별 예정 과목"}</h1>
           <p>
             {profile.name} · 전체 {board.totalCount}과목 ({board.totalCredits}학점) · 배정 완료 {board.assignedCount}과목 / 미배정 {board.unassigned.length}과목
           </p>
@@ -1006,13 +1006,14 @@ function PlannedView({
 
           {board.totalCount === 0 ? (
             <div className="planned-sidebar__empty">
+              <span className="empty-emoji"><Tf>📝</Tf></span>
               <p>{record ? "이수·수강중·예정 과목이 없어요." : "예정으로 지정한 과목이 없어요."}</p>
               <small>{`의공학전공·2전공과목 표에서 상태를 ${record ? "바꾸면" : "'예정'으로 바꾸면"} 여기에 모입니다.`}</small>
             </div>
           ) : board.unassigned.length === 0 ? (
             <div className="planned-sidebar__empty planned-sidebar__done">
               <Check size={20} />
-              <p>모든 과목을 배정했어요</p>
+              <p>모든 과목을 배정했어요 <Tf>🎉</Tf></p>
               <small>오른쪽 시간표에서 ×를 누르거나 이쪽으로 끌어놓으면 다시 되돌릴 수 있어요.</small>
             </div>
           ) : (
@@ -1174,7 +1175,7 @@ function SummaryView({
       <section className="home-stats" aria-label="핵심 학점 요약">
         <button type="button" className="tc-card home-lead" onClick={() => onDetail("total")}>
           <span className="tc-stat">
-            <span className="tc-stat__label">총 졸업학점</span>
+            <span className="tc-stat__label"><Tf>🎓</Tf> 총 졸업학점</span>
             <span className="tc-stat__value"><b className="lead-value">{report.totalCurrent}</b> <small>/ {targetTotal}</small>
               {report.totalProjected > report.totalCurrent && <em>+{report.totalProjected - report.totalCurrent} 예정</em>}
             </span>
@@ -1198,7 +1199,7 @@ function SummaryView({
           return (
             <button type="button" className="tc-card home-stat" key={entry.id} onClick={() => onDetail(entry.id)}>
               <span className="tc-stat">
-                <span className="tc-stat__label">{entry.name}</span>
+                <span className="tc-stat__label"><Tf>{emojiForRequirement(entry.id)}</Tf> {entry.name}</span>
                 <span className="tc-stat__value"><b>{entry.current}</b> <small>/ {entry.target}</small></span>
               </span>
               <span className="home-meter" aria-hidden="true">
@@ -1232,7 +1233,7 @@ function SummaryView({
       </div>
 
       {tab === "chart" ? (
-        isEmptyPlan ? <p className="iv-empty">과목을 입력하면 차트가 나타나요.</p>
+        isEmptyPlan ? <p className="iv-empty"><span className="empty-emoji"><Tf>📊</Tf></span>과목을 입력하면 차트가 나타나요.</p>
           : <div className="home-charts"><GraduationDashboardCharts report={report} profile={profile} onDetail={onDetail} /></div>
       ) : (
         <div className="iv-split">
@@ -1475,7 +1476,7 @@ function CourseView({
     <section className="page-content">
       <header className="page-heading">
         <span>
-          <h1>{title}</h1>
+          <h1>{selectedTrack ? <Tf>🤖</Tf> : <Tf>🧬</Tf>} {title}</h1>
           <p>{subtitle ? `${subtitle} · ` : ""}{filtered.length}개 과목</p>
         </span>
         <div className="status-legend" aria-label="이수 상태 색상 안내">
@@ -1504,6 +1505,7 @@ function CourseView({
       </section>
       {visibleSections.length === 0 ? (
         <section className="surface-card empty-card">
+          <span className="empty-emoji"><Tf>🔍</Tf></span>
           <p>조건에 맞는 과목이 없어요.</p>
         </section>
       ) : (
@@ -1700,7 +1702,7 @@ function CustomCourseView({
     <section className="page-content">
       <header className="page-heading">
         <span>
-          <h1>추가 과목</h1>
+          <h1><Tf>✍️</Tf> 추가 과목</h1>
           <p>총 졸업학점에 반영되고, 학정번호가 3000단위 이상이면 3000단위에도 함께 반영돼요.</p>
         </span>
         <button type="button" className="p-btn p-btn--sm" onClick={openDialog}>
@@ -1751,7 +1753,7 @@ function CustomCourseView({
                 );
               })}
               {!courses.length && (
-                <tr><td colSpan={6} className="empty-table-cell">등록한 추가 과목이 없어요.</td></tr>
+                <tr><td colSpan={6} className="empty-table-cell"><span className="empty-emoji"><Tf>🧩</Tf></span>등록한 추가 과목이 없어요.</td></tr>
               )}
             </tbody>
           </table>
@@ -2003,7 +2005,7 @@ function DocumentsView({
     <section className="page-content docs-page">
       <header className="page-heading">
         <span>
-          <h1>졸업요건 원문 PDF</h1>
+          <h1><Tf>📄</Tf> 졸업요건 원문 PDF</h1>
           <p>의공학부(2021·2022·2025학번)와 의료AI반도체융합전공의 졸업요건·교과과정 원문을 바로 확인할 수 있어요.</p>
         </span>
       </header>
