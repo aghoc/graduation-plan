@@ -59,6 +59,16 @@ import {
   type PlannedCourse,
 } from "../lib/planned.ts";
 import { deleteProfile, getActiveProfileId, listProfiles, saveProfile, setActiveProfileId } from "../lib/storage.ts";
+import {
+  APP_VERSION,
+  RELEASES_PAGE_URL,
+  checkForUpdate,
+  clearDismissedUpdateVersion,
+  getDismissedUpdateVersion,
+  openExternalUrl,
+  setDismissedUpdateVersion,
+  type UpdateInfo,
+} from "../lib/update.ts";
 import { GraduationDashboardCharts } from "./DashboardCharts.tsx";
 import { emojiForRequirement, Tf } from "./Tossface.tsx";
 import { AttentionList, CourseSearch, StatusSegment } from "./Shell.tsx";
@@ -78,6 +88,7 @@ const areas: Array<{ key: string; label: string; icon: typeof House; views: View
 type CourseFilter = "전체" | CourseStatus;
 type ProfileDialogMode = "clone" | "blank" | null;
 type SaveState = "idle" | "saving" | "saved" | "error";
+type UpdateState = "idle" | "checking" | "available" | "up-to-date" | "error";
 
 const statusSelectorOptions = statusOptions.map((value) => ({ value, label: value }));
 const trackSelectorOptions = trackOptions.map((value) => ({ value, label: value }));
@@ -109,6 +120,10 @@ export default function Home() {
   const saveTimerRef = useRef<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [updateState, setUpdateState] = useState<UpdateState>("idle");
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [updateMessage, setUpdateMessage] = useState("");
+  const [dismissedUpdateVersion, setDismissedUpdateVersionState] = useState<string | null>(null);
 
   // 넓은 화면은 본문 면이, 좁은 화면은 문서가 스크롤한다.
   const scrollTop = () => {
@@ -157,6 +172,53 @@ export default function Home() {
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     };
   }, [reloadToken]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const result = await checkForUpdate();
+      if (cancelled) return;
+      if (result.status === "available") {
+        setDismissedUpdateVersionState(getDismissedUpdateVersion());
+        setUpdateInfo(result.info);
+        setUpdateState("available");
+        setUpdateMessage(`새 버전 v${result.info.latestVersion}을 내려받을 수 있어요.`);
+      } else if (result.status === "up-to-date") {
+        setUpdateInfo(null);
+        setUpdateState("up-to-date");
+        setUpdateMessage(`최신 버전(v${result.currentVersion})을 사용 중이에요.`);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleCheckUpdate = useCallback(async () => {
+    setUpdateState("checking");
+    setUpdateMessage("최신 버전을 확인하고 있어요…");
+    const result = await checkForUpdate();
+    if (result.status === "available") {
+      clearDismissedUpdateVersion();
+      setDismissedUpdateVersionState(null);
+      setUpdateInfo(result.info);
+      setUpdateState("available");
+      setUpdateMessage(`새 버전 v${result.info.latestVersion}이 나왔어요.`);
+    } else if (result.status === "up-to-date") {
+      setUpdateInfo(null);
+      setUpdateState("up-to-date");
+      setUpdateMessage(`최신 버전(v${result.currentVersion})을 사용 중이에요.`);
+    } else {
+      setUpdateState("error");
+      setUpdateMessage(result.message);
+    }
+  }, []);
+
+  const dismissUpdateBanner = useCallback(() => {
+    if (!updateInfo) return;
+    setDismissedUpdateVersion(updateInfo.latestVersion);
+    setDismissedUpdateVersionState(updateInfo.latestVersion);
+  }, [updateInfo]);
 
   const persistProfile = useCallback(async (next: Profile) => {
     setSaveState("saving");
@@ -367,6 +429,7 @@ export default function Home() {
   }
 
   const detailItem = [...report.requirements, ...report.secondRequirements].find((item) => item.id === detailId);
+  const showUpdateBanner = updateInfo !== null && dismissedUpdateVersion !== updateInfo.latestVersion;
 
   return (
     <Theme theme={neutralTheme} mode="light">
@@ -376,7 +439,11 @@ export default function Home() {
           <span className="app-rail-logo" title={`${report.ruleSet.label} · 의료AI반도체융합전공`}><BrandLogo size={36} /></span>
           {areas.map(({ key, label, icon: Icon, views: items }) => (
             <button key={key} type="button" className="tc-rail__item" aria-current={items.includes(view) ? "page" : undefined} onClick={() => { if (!items.includes(view)) goTo(items[0]); }}>
-              <span className="tc-rail__icon"><Icon size={20} aria-hidden="true" /></span>{label}
+              <span className="tc-rail__icon">
+                <Icon size={20} aria-hidden="true" />
+                {key === "settings" && updateInfo && <span className="tc-rail__dot" aria-label="새 업데이트 있음" />}
+              </span>
+              {label}
             </button>
           ))}
         </nav>
@@ -432,6 +499,41 @@ export default function Home() {
             <button type="button" className="p-btn p-btn--sm p-btn--outline" onClick={() => void persistProfile(profile)}>
               다시 저장
             </button>
+          </div>
+        )}
+        {showUpdateBanner && updateInfo && (
+          <div className="status-banner status-banner--update" role="status" aria-live="polite">
+            <div className="update-banner__text">
+              <span className="meta-pill">새 버전 v{updateInfo.latestVersion}</span>
+              <span>
+                현재 <strong>v{updateInfo.currentVersion}</strong>에서 업데이트할 수 있어요. 새 설치 파일을 설치해도 기존 기록은 그대로 유지돼요.
+              </span>
+            </div>
+            <div className="update-banner__actions">
+              <button
+                type="button"
+                className="p-btn p-btn--sm"
+                onClick={() => void openExternalUrl(updateInfo.downloadUrl)}
+              >
+                <Download size={14} />{updateInfo.downloadLabel}
+              </button>
+              <button
+                type="button"
+                className="p-btn p-btn--sm p-btn--secondary"
+                onClick={() => void openExternalUrl(updateInfo.releaseUrl)}
+              >
+                <ExternalLink size={14} />변경 내역
+              </button>
+              <button
+                type="button"
+                className="update-banner__close"
+                aria-label="이번 버전 알림 닫기"
+                title="이번 버전 알림 닫기"
+                onClick={dismissUpdateBanner}
+              >
+                <X size={15} />
+              </button>
+            </div>
           </div>
         )}
 
@@ -532,6 +634,10 @@ export default function Home() {
             importError={importError}
             importNotice={importNotice}
             exportNotice={exportNotice}
+            updateState={updateState}
+            updateInfo={updateInfo}
+            updateMessage={updateMessage}
+            onCheckUpdate={() => void handleCheckUpdate()}
           />
         )}
           </div>
@@ -1793,6 +1899,10 @@ function SettingsView({
   importError,
   importNotice,
   exportNotice,
+  updateState,
+  updateInfo,
+  updateMessage,
+  onCheckUpdate,
 }: {
   profile: Profile;
   report: ReturnType<typeof evaluate>;
@@ -1806,12 +1916,16 @@ function SettingsView({
   importError: string;
   importNotice: string;
   exportNotice: string;
+  updateState: UpdateState;
+  updateInfo: UpdateInfo | null;
+  updateMessage: string;
+  onCheckUpdate: () => void;
 }) {
   return (
     <div className="screener">
     <nav className="screener-nav" aria-label="설정 항목">
       <small>설정</small>
-      {["프로필 및 적용 학번", "졸업 인증", "기타 학점", "백업 및 내보내기", "프로필 삭제"].map((label, index) => (
+      {["프로필 및 적용 학번", "졸업 인증", "기타 학점", "백업 및 내보내기", "앱 업데이트", "프로필 삭제"].map((label, index) => (
         <button key={label} type="button" onClick={() => document.getElementById(`setting-${index}`)?.scrollIntoView({ behavior: "smooth" })}>
           <span>{label}</span>
         </button>
@@ -1949,6 +2063,64 @@ function SettingsView({
         </section>
 
         <section className="settings-card surface-card" id="setting-4">
+          <div className="update-card__head">
+            <h2>앱 정보 및 업데이트</h2>
+            <span className="meta-pill">v{APP_VERSION}</span>
+          </div>
+          <div className="settings-fields">
+            <p className="field-help">
+              GitHub Releases에서 새 버전을 자동으로 확인해요. 새 설치 파일로 업데이트해도 저장된 프로필과 과목 기록은 그대로 유지돼요.
+            </p>
+            {updateInfo && (
+              <div className="update-card__notice">
+                <div className="update-card__notice-head">
+                  <strong>새 버전 v{updateInfo.latestVersion}</strong>
+                  {updateInfo.assetName && <small>{updateInfo.assetName}</small>}
+                </div>
+                {updateInfo.notesSummary.length > 0 && (
+                  <ul className="update-card__notes">
+                    {updateInfo.notesSummary.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            <div className="button-row">
+              {updateInfo && (
+                <button
+                  type="button"
+                  className="p-btn p-btn--sm"
+                  onClick={() => void openExternalUrl(updateInfo.downloadUrl)}
+                >
+                  <Download size={14} />{updateInfo.downloadLabel}
+                </button>
+              )}
+              <button
+                type="button"
+                className="p-btn p-btn--sm p-btn--secondary"
+                disabled={updateState === "checking"}
+                onClick={onCheckUpdate}
+              >
+                <RefreshCw size={14} />{updateState === "checking" ? "확인 중…" : "업데이트 확인"}
+              </button>
+              <button
+                type="button"
+                className="p-btn p-btn--sm p-btn--secondary"
+                onClick={() => void openExternalUrl(updateInfo?.releaseUrl ?? RELEASES_PAGE_URL)}
+              >
+                <ExternalLink size={14} />릴리스 페이지
+              </button>
+            </div>
+            {updateMessage && (
+              <p className={updateState === "error" ? "form-error" : "form-notice"} role={updateState === "error" ? "alert" : "status"}>
+                {updateMessage}
+              </p>
+            )}
+          </div>
+        </section>
+
+        <section className="settings-card surface-card" id="setting-5">
           <h2>프로필 삭제</h2>
           <div className="settings-fields">
             <p className="field-help">프로필이 2개 이상일 때 현재 프로필을 삭제할 수 있어요.</p>

@@ -1122,3 +1122,89 @@ body .app-shell.iv { --ring-1: #38a9e8; }
   .app-shell .app-panel .app-panel__profile > .app-panel__tools { flex: none; width: auto; }
   .app-shell .app-panel .app-panel__profile > :first-child { flex: 0 1 180px; width: 180px; max-width: 180px !important; }
 }
+
+/* ── 앱 업데이트 알림 ───────────────── */
+.app-shell .tc-rail__icon { position: relative; }
+.tc-rail__dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--blue);
+  box-shadow: 0 0 0 2px #f6f9fd;
+}
+.status-banner--update {
+  margin: 12px 0 4px;
+  padding: 10px 14px;
+  border-radius: var(--tc-radius-16);
+  background: var(--blue-soft);
+  border: 1px solid rgba(56, 169, 232, .26);
+  color: var(--text);
+  flex-wrap: wrap;
+}
+.update-banner__text {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 280px;
+  line-height: 19px;
+}
+.update-banner__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: none;
+}
+.update-banner__close {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sub);
+  cursor: pointer;
+}
+.update-banner__close:hover { background: rgba(8, 24, 44, .08); color: var(--text); }
+.update-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.update-card__head h2 { margin: 0; }
+.update-card__notice {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--r-box);
+  background: var(--blue-soft);
+  border: 1px solid rgba(56, 169, 232, .22);
+}
+.update-card__notice-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.update-card__notice-head small { color: var(--sub); font-size: 12px; font-family: var(--p-mono); }
+.update-card__notes {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+  color: var(--text);
+  font-size: 13px;
+}
+@media (max-width: 700px) {
+  .status-banner--update { padding: 10px 12px; gap: 10px; }
+  .update-banner__actions { width: 100%; justify-content: flex-end; }
+}

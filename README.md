@@ -59,6 +59,7 @@
 - **추가 과목 관리**: 편람에 고정된 과목 외 수강 과목도 직접 추가해 총학점과 3000단위 요건에 반영할 수 있습니다.
 - **앱 안 사용방법**: 왼쪽 메뉴 "자료 → 사용방법"에서 움직이는 예시와 함께 기능을 안내합니다.
 - **상세 근거 확인**: 요건별 판정 결과, 반영 과목, 학번별 원문 주석을 상세 대화상자에서 확인할 수 있습니다.
+- **자동 업데이트 알림**: 앱을 열 때 GitHub Releases의 최신 버전을 확인해 새 버전이 있으면 운영체제(Windows/macOS)에 맞는 설치 파일 다운로드 알림을 띄웁니다. 설정에서도 언제든 수동으로 확인할 수 있습니다.
 - **개인 데이터 이동**: JSON 백업·복원(적용 학번·규정 버전 포함, 이전 백업은 2022 기준으로 안전 이전)과 엑셀 내보내기를 지원합니다.
 
 ## 설치하기
@@ -143,7 +144,7 @@ pnpm desktop:package
 
 - **macOS**: `.app`, `.dmg` 생성
 - **Windows**: 사용자 권한 설치 `.exe`(NSIS, 한국어 지원) 및 `.msi`(WiX) 생성
-- **자동 빌드 (GitHub Actions)**: [.github/workflows/desktop-release.yml](.github/workflows/desktop-release.yml)에서 `workflow_dispatch` 수동 실행 또는 `v*` 태그 푸시로 Windows x64와 macOS ARM64 설치 파일을 자동 빌드할 수 있습니다.
+- **자동 릴리스 (GitHub Actions)**: 버전을 맞춘 뒤(`pnpm version:set 0.4.1`) 커밋하고 태그(`git tag v0.4.1 && git push origin main --tags`)를 올리면 [.github/workflows/desktop-release.yml](.github/workflows/desktop-release.yml)가 테스트·검증 → Windows x64·macOS ARM64 설치 파일 빌드 → GitHub Release 자동 발행(`Latest` 갱신)까지 한 번에 처리합니다. `workflow_dispatch`로 릴리스 발행 없이 테스트 빌드만 돌릴 수도 있습니다.
 
 </details>
 
