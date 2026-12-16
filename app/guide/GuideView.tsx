@@ -60,7 +60,7 @@ export default function GuideView() {
             <div><dt><em className="gd-badge gd-badge--warn">부족</em></dt><dd>계획을 모두 마쳐도 모자라요.</dd></div>
             <div><dt><em className="gd-badge gd-badge--danger">확인 필요</em></dt><dd>정보가 더 있어야 판정할 수 있어요.</dd></div>
           </dl>
-          <p className="guide-small">오른쪽 ‘내 요건’ 패널은 창이 좁으면 접혀 있어요. 맨 오른쪽 » 버튼으로 펼쳐요.</p>
+          <p className="guide-small">홈에서는 왼쪽 메뉴 아래에 <b>확인할 요건</b>이 모여요. 누르면 계산 상세가 열려요. 창이 좁으면 오른쪽의 반영 과목 미리보기는 숨어요.</p>
         </Section>
 
         <Section id="plan" title="4. 학기별로 계획하기">
@@ -70,7 +70,7 @@ export default function GuideView() {
         </Section>
 
         <Section id="search" title="5. 과목 찾기">
-          <p>키보드의 <b>/</b> 키를 누르거나 위쪽 돋보기를 눌러요. 과목명이나 학정번호를 입력해 고르면 그 과목만 보여요. 전체를 다시 보려면 검색 칸을 지우세요. 창이 좁으면 돋보기가 숨으니 과목 화면의 검색 칸을 쓰세요.</p>
+          <p>키보드의 <b>/</b> 키를 누르거나 왼쪽 메뉴의 <b>과목 검색</b>을 눌러요. 과목명이나 학정번호를 입력해 고르면 그 과목만 보여요. 전체를 다시 보려면 검색 칸을 지우세요.</p>
           <SearchDemo />
         </Section>
 
@@ -79,7 +79,7 @@ export default function GuideView() {
             <li><b>추가 과목:</b> 목록에 없는 과목을 직접 등록해요. 총 졸업학점에 반영되고, 학정번호가 3000단위 이상이면 3000단위에도 반영돼요.</li>
             <li><b>졸업 인증:</b> 설정에서 외국어인증, 정보인증(또는 산업실무역량인증)을 체크해요.</li>
             <li><b>백업:</b> 설정의 <b>JSON 백업</b>으로 저장하고 <b>백업 복원</b>으로 불러와요. <b>엑셀 내보내기</b>도 있어요.</li>
-            <li><b>프로필:</b> 위쪽의 복제·추가 버튼으로 계획을 여러 개 만들어 비교해요.</li>
+            <li><b>프로필:</b> 왼쪽 메뉴 아래의 복제·추가 버튼으로 계획을 여러 개 만들어 비교해요.</li>
             <li><b>원문 PDF:</b> 졸업요건 원문을 앱에서 바로 확인해요.</li>
           </ul>
         </Section>

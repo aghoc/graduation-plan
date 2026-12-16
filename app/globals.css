@@ -1,7 +1,9 @@
+/* 부품 라이브러리의 여백이 kit의 초기화에 지워지지 않도록 kit을 아래 층에 둔다 */
+@layer reset, kit, astryx-base, astryx-theme;
 @import "@astryxdesign/core/reset.css";
 @import "@astryxdesign/core/astryx.css";
 @import "@astryxdesign/theme-neutral/theme.css";
-@import "./kit.css";
+@import "./kit.css" layer(kit);
 @import "./invest.css";
 
 * { box-sizing: border-box; }
@@ -959,3 +961,17 @@ body dialog.astryx-dialog[open], body .app-shell dialog[open] { margin: auto; }
 .search-layer button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .search-layer ul { margin: 0; padding: 0; list-style: none; }
 .search-layer .search-hit b { flex: none; min-width: 22px; white-space: nowrap; }
+
+/* 예정은 하늘색으로 (이수 초록, 수강중 주황과 구분) */
+.app-shell .legend-swatch--accent, .app-shell .status-dot--예정 { background: #2b9fd9; }
+.iv .status-segment button[aria-pressed="true"][data-status="예정"] { background: #2b9fd9 !important; color: #fff !important; }
+/* 뒤에 번지는 옅은 색 (유리 면이 비추는 바탕) */
+body.tc.tc-aurora {
+  background:
+    radial-gradient(60% 50% at 12% 8%, rgba(207, 230, 255, .95), transparent 70%),
+    radial-gradient(55% 50% at 88% 6%, rgba(255, 227, 212, .85), transparent 70%),
+    radial-gradient(70% 60% at 50% 95%, rgba(223, 234, 255, .8), transparent 72%),
+    #f6f9fd;
+  background-attachment: fixed;
+}
+body .app-shell.iv[data-style="aside"] { background: transparent; }

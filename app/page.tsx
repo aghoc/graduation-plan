@@ -370,7 +370,7 @@ export default function Home() {
 
   return (
     <Theme theme={neutralTheme} mode="light">
-      <main className="app-shell iv">
+      <main className="app-shell iv" data-theme="light" data-style="aside">
       <div className="tc-app tc-app--rail">
         <nav className="tc-rail" aria-label="영역">
           <span className="app-rail-logo" title={`${report.ruleSet.label} · 의료AI반도체융합전공`}><BrandLogo size={36} /></span>
