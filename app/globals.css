@@ -1003,3 +1003,5 @@ body .app-shell.iv .course-toolbar { background: rgba(250, 252, 255, .92); }
 .app-shell .screener-nav button { padding-inline: 6px; font-size: 12px; gap: 4px; }
 .app-shell .screener-nav button span { min-width: 0; white-space: nowrap; letter-spacing: -.02em; }
 .app-shell .screener-nav button em { flex: none; }
+/* 묶음 머리의 색 막대는 곧게: 막대 쪽 모서리는 둥글리지 않는다 */
+body .app-shell.iv .table-section .data-table .group-row th { border-radius: 0 8px 8px 0; }
