@@ -980,3 +980,26 @@ body .app-shell.iv[data-style="aside"] { background: transparent; }
 .app-shell h1 > .tf { margin-right: 2px; }
 .tc-stat__label .tf { font-size: 16px; margin-right: 2px; }
 .empty-emoji { display: block; margin-bottom: 6px; font-size: 32px; line-height: 40px; text-align: center; }
+
+/* ══ 모서리·정렬 맞춤 ══ */
+/* 알약 트랙 안의 칸도 알약 */
+.app-shell .tc-segment, .app-shell .tc-segment > button, .app-shell .status-segment > button,
+.app-shell .astryx-segmented-control, .app-shell .astryx-segmented-control-item { border-radius: 999px; }
+.app-shell .astryx-segmented-control-item * { border-radius: inherit; }
+/* 탭, 필터, 표의 왼쪽 선을 한 줄로 */
+.home-tabs { margin: 0 0 4px; }
+body .app-shell.iv .iv-split .iv-filters { padding-inline: 0; background: transparent; backdrop-filter: none; }
+/* 과목 묶음 머리: 알약이 아니라 얕은 모서리의 띠 */
+body .app-shell.iv .table-section .data-table .group-row th { border-radius: 8px; background: var(--group-soft); }
+/* 미배정 목록은 테두리 한 겹 */
+body .app-shell.iv .planned-sidebar { border: 0; border-radius: var(--tc-radius-16); }
+body .app-shell.iv .table-section .data-table .group-row th { border-radius: 4px; }
+/* 2전공 표의 마지막 열이 잘리지 않게 */
+.app-shell .screener-nav { width: 148px; }
+.app-shell .screener { gap: 4px; }
+body .app-shell.iv .course-table th, body .app-shell.iv .course-table td { padding-inline: 5px; }
+body .app-shell.iv .course-table td.muted-cell { white-space: normal; max-width: 104px; }
+body .app-shell.iv .course-toolbar { background: rgba(250, 252, 255, .92); }
+.app-shell .screener-nav button { padding-inline: 6px; font-size: 12px; gap: 4px; }
+.app-shell .screener-nav button span { min-width: 0; white-space: nowrap; letter-spacing: -.02em; }
+.app-shell .screener-nav button em { flex: none; }
