@@ -1042,3 +1042,83 @@ body .app-shell.iv { --ring-1: #38a9e8; }
   body .app-shell.iv .planned-workbench { grid-template-columns: 232px minmax(0, 1fr); }
   .app-shell .planned-sidebar__head { flex-direction: column; align-items: flex-start; gap: 6px; }
 }
+
+/* ══ 반응형: 작아지는 화면 ══ */
+@media (max-width: 1300px) {
+  /* 영역 바로가기를 접어 과목 표에 자리를 준다 */
+  .app-shell .screener-nav { display: none; }
+}
+@media (max-width: 959px) {
+  /* 레일은 아래 탭 막대로, 메뉴 패널은 위쪽 줄로 */
+  .app-shell .tc-app.tc-app--rail { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+  .app-shell .tc-app--rail > .tc-rail { display: flex; order: 2; flex-direction: row; justify-content: space-around; width: 100%; padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); overflow: visible; }
+  .app-shell .tc-rail__item { min-height: 48px; }
+  .app-rail-logo { display: none; }
+  .app-shell .tc-app--rail > .tc-frame { display: flex; flex: 1; flex-direction: column; width: 100%; height: auto; min-height: 0; }
+  .app-shell .tc-tree.app-panel { display: flex; flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; width: 100%; height: auto; gap: 6px; padding: 8px 10px; overflow: visible; white-space: nowrap; }
+  .app-panel__title, .app-attention, .app-panel__spacer, .app-panel__profile small, .app-search kbd { display: none; }
+  .app-panel__nav { flex-direction: row !important; order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .app-shell .app-panel .app-panel__nav .tc-tree__btn { width: auto; min-height: 32px; }
+  .app-shell .app-search { order: 1; flex: none; }
+  .app-shell .app-panel .app-panel__profile { display: flex; order: 2; flex: 1; justify-content: flex-end; min-width: 0; }
+  .app-shell .app-panel__profile .astryx-selector { width: auto; max-width: 190px !important; }
+  .app-shell .app-panel__tools { flex: none; }
+  .app-shell .tc-app--rail .tc-frame__col { flex: 1; min-height: 0; padding: 0 8px; }
+  .app-shell .tc-app--rail .tc-surface { height: 100%; overflow: hidden; }
+  .app-shell .tc-app--rail .tc-surface__scroll { height: 100%; overflow: auto; }
+  body .app-shell.iv .planned-workbench { grid-template-columns: minmax(0, 1fr); }
+  body .app-shell.iv .planned-sidebar { position: static; max-height: 38dvh; }
+  .iv .docs-page { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .app-shell .page-heading { flex-wrap: wrap; gap: 8px; }
+  .app-shell .page-heading h1, .home-head h1 { font-size: 22px; line-height: 28px; }
+  .home-head__side { width: 100%; }
+  .home-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-stats .tc-stat__value b.lead-value { font-size: 40px !important; line-height: 46px; }
+  .lead-facts { flex-wrap: wrap; }
+  .home-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .app-shell .home-tabs .tc-segment > button { padding: 0 10px; white-space: nowrap; }
+  .home-charts, .home-charts * { min-width: 0; }
+  /* 요건 표: 요건·계획 포함·판정만 */
+  .app-shell .rank-table :is(th, td):nth-child(2), .app-shell .rank-table :is(th, td):nth-child(4), .app-shell .rank-table :is(th, td):nth-child(5) { display: none; }
+  .app-shell .rank-table .row-shortage { display: block; }
+  /* 과목 표: 한 과목을 두 줄로 */
+  body .app-shell.iv .course-table { display: block; min-width: 0; }
+  .app-shell .course-table thead { display: none; }
+  .app-shell .course-table tbody { display: block; }
+  .app-shell .course-table tbody.course-group::before { display: block; }
+  .app-shell .course-table tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 6px; padding: 8px 4px; }
+  .app-shell .course-table tr.group-row { display: block; padding: 0; }
+  body .app-shell.iv .course-table .group-row th { display: flex; align-items: center; width: 100%; }
+  body .app-shell.iv .course-table tbody tr:not(.group-row) > * { display: block; width: auto; height: auto; padding: 0; border: 0; box-shadow: none; }
+  body .app-shell.iv .course-table tbody tr:not(.group-row) > th { flex: 1 1 0; min-width: 0; text-align: left; }
+  body .app-shell.iv .course-table tbody tr:not(.group-row) > td.muted-cell, .app-shell .course-table tbody td.code-cell { display: none; }
+  body .app-shell.iv .course-table tbody tr:not(.group-row) > td.num-cell::after { content: "학점"; margin-left: 1px; font-weight: 500; }
+  body .app-shell.iv .course-table tbody tr:not(.group-row) > td.control-cell { flex: 0 0 100%; max-width: none; }
+  body .app-shell.iv .course-table tbody tr:not(.group-row) > td.control-cell + td.control-cell:not(:has(.astryx-selector)) { display: none; }
+  .app-shell .course-table .status-segment { display: flex; }
+  .app-shell .course-table .status-segment button { flex: 1; min-height: 32px; }
+  .app-shell .course-table .astryx-selector { width: 100%; }
+  .app-shell .course-toolbar { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .course-toolbar [role="radiogroup"] { display: flex; width: 100%; }
+  .app-shell .course-toolbar [role="radiogroup"] > * { flex: 1; }
+  .app-shell dialog[open] { max-width: calc(100vw - 16px) !important; }
+}
+@media (max-width: 520px) {
+  .app-shell .year-row-card__grid { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .semester-slot { border-right: 0; }
+  .app-shell .app-panel__profile .astryx-selector { max-width: 140px !important; }
+}
+@media (max-width: 959px) {
+  .app-shell .app-panel .app-panel__profile > :first-child { flex: 0 1 180px; width: 180px; min-width: 112px !important; }
+  .app-shell .app-panel .app-panel__profile .astryx-selector { width: 100%; }
+}
+@media (max-width: 700px) {
+  body .app-shell.iv .course-table tbody tr:not(.group-row) > td.code-cell { display: none; }
+  body .app-shell.iv .course-table .group-row th { height: auto; min-height: 36px; flex-wrap: wrap; padding-block: 6px; white-space: normal; }
+}
+@media (max-width: 959px) {
+  .app-shell .app-panel .app-panel__profile > .app-panel__tools { flex: none; width: auto; }
+  .app-shell .app-panel .app-panel__profile > :first-child { flex: 0 1 180px; width: 180px; max-width: 180px !important; }
+}
