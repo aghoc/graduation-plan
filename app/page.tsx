@@ -13,6 +13,7 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import {
   AlertTriangle, Check, ChevronRight, Copy, Download, ExternalLink, FileDown,
   GripVertical, Info, Plus, RefreshCw, Search, Trash2, Upload, X,
+  BookOpen, CalendarRange, FileText, House, Settings,
 } from "lucide-react";
 import {
   DEFAULT_ADMISSION_YEAR,
@@ -60,12 +61,19 @@ import {
 import { deleteProfile, getActiveProfileId, listProfiles, saveProfile, setActiveProfileId } from "../lib/storage.ts";
 import { GraduationDashboardCharts } from "./DashboardCharts.tsx";
 import { Tf } from "./Tossface.tsx";
-import { CourseSearch, SidePanel, StatusSegment, Ticker } from "./Shell.tsx";
+import { AttentionList, CourseSearch, StatusSegment } from "./Shell.tsx";
 
 type View = "summary" | "planned" | "record" | "primary" | "secondary" | "custom" | "docs" | "settings" | "guide";
-const views: Array<[View, string]> = [
-  ["summary", "홈"], ["planned", "학기별 예정"], ["record", "학기 기록"], ["primary", "의공학전공"], ["secondary", "2전공과목"],
-  ["custom", "추가 과목"], ["docs", "원문 PDF"], ["settings", "설정"], ["guide", "사용방법"],
+const viewLabels: Record<View, string> = {
+  summary: "졸업요건", primary: "의공학전공", secondary: "2전공과목", custom: "추가 과목",
+  planned: "학기별 예정", record: "학기 기록", docs: "원문 PDF", guide: "사용방법", settings: "설정",
+};
+const areas: Array<{ key: string; label: string; icon: typeof House; views: View[] }> = [
+  { key: "home", label: "홈", icon: House, views: ["summary"] },
+  { key: "course", label: "과목", icon: BookOpen, views: ["primary", "secondary", "custom"] },
+  { key: "term", label: "학기", icon: CalendarRange, views: ["planned", "record"] },
+  { key: "docs", label: "자료", icon: FileText, views: ["docs", "guide"] },
+  { key: "settings", label: "설정", icon: Settings, views: ["settings"] },
 ];
 type CourseFilter = "전체" | CourseStatus;
 type ProfileDialogMode = "clone" | "blank" | null;
@@ -362,21 +370,19 @@ export default function Home() {
 
   return (
     <Theme theme={neutralTheme} mode="light">
-      <main className="app-shell iv" data-theme="light">
-      <div className="iv-desktop">
-      <div className="iv-main">
-        <header className="iv-header">
-          <nav className="iv-nav" aria-label="주요 화면">
-            <span className="iv-brand app-brand" title={`${report.ruleSet.label} · 의료AI반도체융합전공`}><BrandLogo size={40} />졸업요건 플래너</span>
-            <ul>
-              {views.map(([key, label]) => (
-                <li key={key}>
-                  <button type="button" className="iv-nav-item" aria-current={view === key ? "page" : undefined} onClick={() => goTo(key)}>
-                    {label}
-                  </button>
-                </li>
-              ))}
-            </ul>
+      <main className="app-shell iv">
+      <div className="tc-app tc-app--rail">
+        <nav className="tc-rail" aria-label="영역">
+          <span className="app-rail-logo" title={`${report.ruleSet.label} · 의료AI반도체융합전공`}><BrandLogo size={36} /></span>
+          {areas.map(({ key, label, icon: Icon, views: items }) => (
+            <button key={key} type="button" className="tc-rail__item" aria-current={items.includes(view) ? "page" : undefined} onClick={() => { if (!items.includes(view)) goTo(items[0]); }}>
+              <span className="tc-rail__icon"><Icon size={20} aria-hidden="true" /></span>{label}
+            </button>
+          ))}
+        </nav>
+        <div className="tc-frame">
+          <aside className="tc-tree tc-tree--panel app-panel" aria-label="메뉴">
+            <strong className="app-panel__title">졸업요건 플래너</strong>
             <CourseSearch
               courses={[...localizedPrimary, ...generalCourses, ...localizedSecondary.filter((course) => !localizedPrimary.some((item) => item.id === course.id))]}
               statuses={profile.statuses}
@@ -386,35 +392,40 @@ export default function Home() {
                 goTo([...localizedPrimary, ...generalCourses].some((item) => item.id === course.id) ? "primary" : "secondary");
               }}
             />
-            <section className="profile-actions">
-            {saveState === "saving" && <span className="save-pill">저장 중…</span>}
-            {saveState === "saved" && <span className="save-pill save-pill--ok"><Check size={12} />저장됨</span>}
-            {saveState === "error" && (
-              <button
-                type="button"
-                className="save-pill save-pill--err"
-                onClick={() => void persistProfile(profile)}
-                title={saveError}
-              >
-                <AlertTriangle size={12} />저장 실패 · 재시도
-              </button>
-            )}
-            <Selector
-              label="프로필"
-              isLabelHidden
-              size="sm"
-              value={profile.id}
-              options={profiles.map((item) => ({ value: item.id, label: `${item.name} (${item.admissionYear})` }))}
-              onChange={(id) => { setActiveId(id); setActiveProfileId(id); }}
-            />
-            <IconButton label="프로필 복제" tooltip="프로필 복제" icon={<Copy size={15} />} size="sm" variant="ghost" onClick={() => openProfileDialog("clone")} />
-            <IconButton label="새 프로필 만들기" tooltip="새 프로필 만들기" icon={<Plus size={15} />} size="sm" variant="ghost" onClick={() => openProfileDialog("blank")} />
+            <nav className="app-panel__nav" aria-label="주요 화면">
+              {areas.find((area) => area.views.includes(view))!.views.map((key) => (
+                <button key={key} type="button" className="tc-tree__btn" aria-current={view === key ? "page" : undefined} onClick={() => goTo(key)}>
+                  {viewLabels[key]}
+                </button>
+              ))}
+            </nav>
+            {view === "summary" ? <AttentionList report={report} onDetail={setDetailId} /> : <span className="app-panel__spacer" />}
+            <section className="app-panel__profile profile-actions" aria-label="프로필">
+              <Selector
+                label="프로필"
+                isLabelHidden
+                size="sm"
+                value={profile.id}
+                options={profiles.map((item) => ({ value: item.id, label: `${item.name} (${item.admissionYear})` }))}
+                onChange={(id) => { setActiveId(id); setActiveProfileId(id); }}
+              />
+              <div className="app-panel__tools">
+                <IconButton label="프로필 복제" tooltip="프로필 복제" icon={<Copy size={15} />} size="sm" variant="ghost" onClick={() => openProfileDialog("clone")} />
+                <IconButton label="새 프로필 만들기" tooltip="새 프로필 만들기" icon={<Plus size={15} />} size="sm" variant="ghost" onClick={() => openProfileDialog("blank")} />
+                {saveState === "saving" && <span className="save-pill">저장 중…</span>}
+                {saveState === "saved" && <span className="save-pill save-pill--ok"><Check size={12} />저장됨</span>}
+                {saveState === "error" && (
+                  <button type="button" className="save-pill save-pill--err" onClick={() => void persistProfile(profile)} title={saveError}>
+                    <AlertTriangle size={12} />저장 실패 · 재시도
+                  </button>
+                )}
+              </div>
+              <small>졸업 심사는 학사 공지를 확인하세요</small>
             </section>
-          </nav>
-        </header>
-
-        <div className="iv-surface">
-        <div className="iv-scroll" ref={scrollRef}>
+          </aside>
+          <div className="tc-frame__col">
+          <div className="tc-surface">
+          <div className="tc-surface__scroll app-scroll" ref={scrollRef}>
         {saveState === "error" && (
           <div className="status-banner status-banner--danger" role="alert">
             <span>{saveError || "변경 내용을 저장하지 못했어요."}</span>
@@ -523,11 +534,10 @@ export default function Home() {
             exportNotice={exportNotice}
           />
         )}
+          </div>
+          </div>
+          </div>
         </div>
-        </div>
-        <Ticker report={report} />
-      </div>
-      <SidePanel report={report} onDetail={setDetailId} />
       </div>
         {hiddenFileInput}
         <CalculationDialog
@@ -982,7 +992,7 @@ function PlannedView({
           {record && (
             <div className="planned-sidebar__filter">
               <input type="search" value={search} placeholder="과목명·학정번호 검색" aria-label="미배정 과목 검색" onChange={(event) => setSearch(event.target.value)} />
-              <div className="iv-segment" role="group" aria-label="이수 상태">
+              <div className="tc-segment app-segment" role="group" aria-label="이수 상태">
                 {(["전체", ...RECORD_STATUSES] as const).map((option) => (
                   <button key={option} type="button" aria-pressed={statusFilter === option} onClick={() => setStatusFilter(option)}>{option}</button>
                 ))}
@@ -1150,71 +1160,56 @@ function SummaryView({
   return (
     <section className="home-page">
       <h1 className="sr-only">{profile.name}</h1>
-      <div className="iv-index">
-        <section className="iv-index-list" aria-label="핵심 학점 요약">
-          <button type="button" className="iv-lead" onClick={() => onDetail("total")}>
-            <span className="iv-idx-name iv-idx-lead-name">총 졸업학점</span>
-            <span className="iv-idx-value">
-              <b className="lead-value">{report.totalCurrent}</b>
-              <small>/ {targetTotal}</small>
-              {report.totalProjected > report.totalCurrent && <em className="up">+{report.totalProjected - report.totalCurrent} 예정</em>}
+      <header className="tc-pagehead home-head">
+        <div>
+          <h1>{profile.name}</h1>
+          <p>{report.ruleSet.label} · {profile.selectedTrack}</p>
+        </div>
+        <div className="home-head__side">
+          <StateBadge state={report.overallState} />
+          <span>요건 {report.requirements.length}개 중 {satisfied}개 충족·예정</span>
+          <button type="button" className="p-btn p-btn--sm p-btn--outline" onClick={() => onOpenDocument(documentIdForYear(profile.admissionYear))}>원문 PDF</button>
+        </div>
+      </header>
+      <section className="home-stats" aria-label="핵심 학점 요약">
+        <button type="button" className="tc-card home-lead" onClick={() => onDetail("total")}>
+          <span className="tc-stat">
+            <span className="tc-stat__label">총 졸업학점</span>
+            <span className="tc-stat__value"><b className="lead-value">{report.totalCurrent}</b> <small>/ {targetTotal}</small>
+              {report.totalProjected > report.totalCurrent && <em>+{report.totalProjected - report.totalCurrent} 예정</em>}
             </span>
-            <span className="lead-bar" aria-hidden="true">
-              <i style={{ width: share(report.totalCurrent), background: "var(--blue)" }} />
-              <i style={{ width: share(inProgress), background: "var(--chart-8)" }} />
-              <i style={{ width: share(plannedOnly), background: "var(--chart-6)" }} />
-            </span>
-            <span className="lead-facts">
-              <span><small>계획 포함</small><b>{report.totalProjected}</b></span>
-              <span><small>수강중·예정</small><b>{inProgress + plannedOnly}</b></span>
-              <span><small>계획 후 남음</small><b className={remainingProjected ? "shortage-cell" : ""}>{remainingProjected}</b></span>
-            </span>
-            <small className="lead-note">현재 이수 기준 {remainingCurrent}학점 남음</small>
-          </button>
-          <div className="iv-rule" />
-          <div className="iv-columns-wrap">
-            <div className="iv-columns home-columns">
-              {[indices.slice(0, 2), indices.slice(2)].map((column, columnIndex) => (
-                <div className="iv-column" key={columnIndex}>
-                  {column.map((entry) => {
-                    const pct = Math.min(100, Math.round((entry.current / Math.max(1, entry.target)) * 100));
-                    const projectedPct = Math.min(100, Math.round((entry.projected / Math.max(1, entry.target)) * 100));
-                    const delta = entry.projected - entry.current;
-                    return (
-                      <button type="button" className="iv-idx" key={entry.id} onClick={() => onDetail(entry.id)}>
-                        <svg className="idx-ring" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-                          <circle cx="20" cy="20" r="16" fill="none" stroke="var(--chart-track)" strokeWidth="5" />
-                          <circle cx="20" cy="20" r="16" fill="none" stroke="var(--chart-6)" strokeWidth="5" strokeDasharray={`${projectedPct} 100`} pathLength={100} transform="rotate(-90 20 20)" />
-                          <circle cx="20" cy="20" r="16" fill="none" stroke="var(--blue)" strokeWidth="5" strokeDasharray={`${pct} 100`} pathLength={100} transform="rotate(-90 20 20)" />
-                        </svg>
-                        <span className="iv-idx-body">
-                          <span className="iv-idx-name">{entry.name}</span>
-                          <span className="iv-idx-value">
-                            <b>{entry.current}/{entry.target}</b>
-                            <em className={delta > 0 ? "up" : "flat"}>{delta > 0 ? `+${delta} 예정` : `${pct}%`}</em>
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-        <aside className="iv-calendar" aria-label="적용 기준">
-          <div className="iv-calendar-title"><span>적용 기준</span><StateBadge state={report.overallState} /></div>
-          <p>{profile.name} · 요건 {report.requirements.length}개 중 {satisfied}개가 충족·충족예정이에요</p>
-          <ul>
-            <li><i /><span>{report.ruleSet.label}</span></li>
-            <li><i /><span>{profile.selectedTrack}</span></li>
-            <li>
-              <i />
-              <button type="button" className="inline-link-btn" onClick={() => onOpenDocument(documentIdForYear(profile.admissionYear))}>원문 PDF 보기</button>
-            </li>
-          </ul>
-        </aside>
-      </div>
+          </span>
+          <span className="lead-bar" aria-hidden="true">
+            <i style={{ width: share(report.totalCurrent), background: "var(--chart-2-active)" }} />
+            <i style={{ width: share(inProgress), background: "var(--chart-8)" }} />
+            <i style={{ width: share(plannedOnly), background: "var(--chart-6)" }} />
+          </span>
+          <span className="lead-facts">
+            <span><small>계획 포함</small><b>{report.totalProjected}</b></span>
+            <span><small>수강중·예정</small><b>{inProgress + plannedOnly}</b></span>
+            <span><small>지금 남은 학점</small><b>{remainingCurrent}</b></span>
+            <span><small>계획 후 남음</small><b className={remainingProjected ? "shortage-cell" : ""}>{remainingProjected}</b></span>
+          </span>
+        </button>
+        {indices.map((entry) => {
+          const pct = Math.min(100, Math.round((entry.current / Math.max(1, entry.target)) * 100));
+          const projectedPct = Math.min(100, Math.round((entry.projected / Math.max(1, entry.target)) * 100));
+          const delta = entry.projected - entry.current;
+          return (
+            <button type="button" className="tc-card home-stat" key={entry.id} onClick={() => onDetail(entry.id)}>
+              <span className="tc-stat">
+                <span className="tc-stat__label">{entry.name}</span>
+                <span className="tc-stat__value"><b>{entry.current}</b> <small>/ {entry.target}</small></span>
+              </span>
+              <span className="home-meter" aria-hidden="true">
+                <i style={{ width: `${projectedPct}%` }} />
+                <i style={{ width: `${pct}%` }} />
+              </span>
+              <span className="home-stat__note">{delta > 0 ? `+${delta} 예정` : `${pct}%`}</span>
+            </button>
+          );
+        })}
+      </section>
 
       {isEmptyPlan && (
         <section className="attention-card surface-card">
@@ -1226,8 +1221,8 @@ function SummaryView({
         </section>
       )}
 
-      <div className="iv-views">
-        <div role="tablist" aria-label="요건 보기">
+      <div className="home-tabs">
+        <div role="tablist" aria-label="요건 보기" className="tc-segment tc-segment--lg">
           {([["main", "통합 졸업요건"], ["second", "의료AI반도체융합전공"], ["chart", "차트 분석"]] as const).map(([key, label]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => { setTab(key); setPreviewId(null); }}>
               {label}
@@ -1243,7 +1238,7 @@ function SummaryView({
         <div className="iv-split">
           <div className="iv-left-column">
             <div className="iv-filters">
-              <div className="iv-segment" role="group" aria-label="판정 필터">
+              <div className="tc-segment app-segment" role="group" aria-label="판정 필터">
                 {([["all", "전체"], ["todo", "확인할 요건"], ["done", "충족·예정"]] as const).map(([key, label]) => (
                   <button key={key} type="button" aria-pressed={stateFilter === key} onClick={() => setStateFilter(key)}>{label}</button>
                 ))}
