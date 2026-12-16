@@ -13,7 +13,7 @@
 .guide-states dd { margin: 0; color: var(--sub); }
 
 /* 예시 화면: 앱의 색과 글자를 그대로 쓴다. */
-.gd { margin: 12px 0; --ss-accent: #3182f6; --ss-surface: #fff; font-family: var(--p-font); }
+.gd { margin: 12px 0; --ss-accent: #090b0c; --ss-surface: #fff; font-family: var(--p-font); }
 .gd .ss-stage { overflow: hidden; border-radius: 16px; background: #eceef2; font-family: var(--p-font); }
 .gd-win { position: absolute; left: 24px; top: 24px; bottom: 24px; width: 712px; overflow: hidden; border-radius: 14px; background: #fff; box-shadow: 0 12px 32px rgba(0, 20, 40, 0.12), 0 0 0 1px rgba(3, 31, 63, 0.07); color: rgba(26, 31, 41, 0.89); font-size: 13px; font-weight: 600; line-height: 20px; text-align: left; }
 .gd-bar { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-bottom: 1px solid rgba(3, 31, 63, 0.08); }
@@ -24,19 +24,19 @@
 .gd-total b { display: block; min-width: 3ch; color: rgba(26, 31, 41, 0.92); font-size: 15px; text-align: center; }
 .gd-body { padding: 10px 14px; }
 .gd-group { display: flex; align-items: center; gap: 8px; height: 30px; margin: 4px 0; padding: 0 12px; border-radius: 8px; background: #f1f3f6; font-weight: 800; }
-.gd-group--required { background: #ebf4ff; }
+.gd-group--required { background: #ecf6fd; }
 .gd-group small { color: rgba(22, 31, 46, 0.6); font-weight: 600; }
 .gd-row { will-change: transform; display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 10px; border-radius: 10px; transition: background 0.3s; }
 .gd-row[data-wash] { background: #eef8f3; }
 .gd-name { flex: 1; min-width: 0; white-space: nowrap; }
 .gd-tag { flex: none; padding: 0 7px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(3, 31, 63, 0.18); color: rgba(22, 31, 46, 0.6); font-size: 11px; font-weight: 700; }
-.gd-tag--required { background: #3182f6; box-shadow: none; color: #fff; }
+.gd-tag--required { background: #090b0c; box-shadow: none; color: #fff; }
 .gd-seg { flex: none; display: flex; padding: 2px; border-radius: 7px; background: rgba(2, 32, 71, 0.06); font-size: 12px; }
 .gd-seg > span { padding: 0 8px; border-radius: 5px; line-height: 24px; color: rgba(18, 31, 51, 0.5); white-space: nowrap; }
 .gd-seg > [data-on][data-status="미이수"] { background: #fff; color: rgba(26, 31, 41, 0.89); }
 .gd-seg > [data-on][data-status="이수"] { background: #0a7a55; color: #fff; }
 .gd-seg > [data-on][data-status="수강중"] { background: #e68a00; color: #fff; }
-.gd-seg > [data-on][data-status="예정"] { background: #3182f6; color: #fff; }
+.gd-seg > [data-on][data-status="예정"] { background: #2b9fd9; color: #fff; }
 
 .gd-plan { display: flex; gap: 16px; }
 .gd-pool { width: 200px; flex: none; display: grid; gap: 8px; align-content: start; }
@@ -47,7 +47,7 @@
 .gd-card small { color: rgba(22, 31, 46, 0.6); font-size: 11px; line-height: 16px; white-space: nowrap; }
 .gd-card[data-lifted] { opacity: 0.35; }
 .gd-card[data-gone] { opacity: 0; }
-.gd-card--placed { background: #ebf4ff; }
+.gd-card--placed { background: #e0f2fe; }
 .gd-ghost { position: absolute; left: 0; top: 0; opacity: 0; z-index: 3; background: #fff; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(3, 31, 63, 0.08); pointer-events: none; }
 .gd-ghost { will-change: transform, opacity; }
 .gd-ghost[data-on] { opacity: 1; transition: opacity 0.12s; }
@@ -59,7 +59,7 @@
 .gd-plan ~ .gd-ghost { margin: -24px 0 0 -24px; }
 .gd-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
 .gd-slot { display: grid; gap: 6px; align-content: start; padding: 10px; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(3, 31, 63, 0.09); }
-.gd-slot[data-over] { background: #ebf4ff; box-shadow: inset 0 0 0 2px #3182f6; }
+.gd-slot[data-over] { background: #e0f2fe; box-shadow: inset 0 0 0 2px #2b9fd9; }
 .gd-slot > span { padding-left: 12px; font-size: 12px; color: rgba(22, 31, 46, 0.6); }
 .gd-empty { display: grid; place-items: center; min-height: 52px; border: 1px dashed rgba(3, 31, 63, 0.16); border-radius: 10px; color: rgba(18, 31, 51, 0.45); font-size: 12px; }
 
@@ -71,7 +71,7 @@
 .gd-req[data-on] { background: #f2f3f6; }
 .gd-badge { display: inline-block; padding: 1px 7px; border-radius: 6px; font-size: 12px; font-style: normal; font-weight: 700; white-space: nowrap; }
 .gd-badge--success { background: #e6f6ef; color: #0a7a55; }
-.gd-badge--accent { background: #ebf4ff; color: #1b64da; }
+.gd-badge--accent { background: #e0f2fe; color: #0069a8; }
 .gd-badge--warn { background: #fff3da; color: #9a5b00; }
 .gd-badge--danger { background: #fdecee; color: #c92a37; }
 .gd-preview { width: 208px; flex: none; padding: 4px 0 0 14px; border-left: 1px solid rgba(3, 31, 63, 0.08); }

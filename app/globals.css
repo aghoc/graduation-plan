@@ -1023,3 +1023,22 @@ body .app-shell.iv .course-toolbar { top: 0; padding-block: 12px 10px; }
 body .app-shell.iv .iv-split .iv-filters, body .app-shell.iv .iv-split .iv-detail { top: 0; }
 /* 고정 줄이 판의 윗선을 덮지 않게 테두리는 진짜 선으로 */
 .app-shell .tc-surface { box-shadow: none; border: 1px solid var(--tc-border); overflow: hidden; }
+
+/* ══ 화면 점검에서 나온 것 ══ */
+/* 오른쪽 미리보기는 내용만큼만: 빈 공간과 위쪽 잘림 방지 */
+body .app-shell.iv .iv-split .iv-detail { align-self: flex-start; height: auto; max-height: min(620px, calc(100dvh - 90px)); }
+/* 좁은 메뉴에서 프로필 선택 상자가 잘리지 않게 */
+.app-shell .app-panel__profile { grid-template-columns: minmax(0, 1fr); }
+.app-shell .app-panel__profile > *, .app-shell .app-panel__profile .astryx-selector { min-width: 0 !important; max-width: 100% !important; width: 100%; }
+/* 차트의 첫 고리도 새 색 결로 */
+body .app-shell.iv { --ring-1: #38a9e8; }
+@media (max-width: 1100px) {
+  /* 좁은 창: 과목 표가 옆으로 잘리지 않게 학정번호 열을 접고 칸을 좁힌다 (검색은 그대로 된다) */
+  .app-shell .course-table thead th:nth-child(2), .app-shell .course-table tbody td.code-cell { display: none; }
+  .app-shell .course-table .status-segment button { padding-inline: 6px; }
+  .app-shell .course-table .astryx-selector { min-width: 0 !important; width: 142px; }
+  body .app-shell.iv .course-table td.muted-cell { max-width: 72px; }
+  body .app-shell.iv .course-table th, body .app-shell.iv .course-table td { padding-inline: 3px; }
+  body .app-shell.iv .planned-workbench { grid-template-columns: 232px minmax(0, 1fr); }
+  .app-shell .planned-sidebar__head { flex-direction: column; align-items: flex-start; gap: 6px; }
+}
