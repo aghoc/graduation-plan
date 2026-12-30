@@ -471,11 +471,10 @@ button, input, select { font: inherit; }
 .slot-remove-btn { width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 7px; background: transparent; color: var(--dim); cursor: pointer; }
 .slot-remove-btn:hover { background: var(--fill2); color: var(--text); }
 .slot-remove-btn:focus-visible { outline: 2px solid var(--ring); }
-body.is-dragging-course { user-select: none; -webkit-user-select: none; cursor: grabbing !important; }
-.unassigned-card, .slot-course-item { touch-action: none; }
-.drag-ghost { position: fixed; top: 0; left: 0; z-index: 1000; pointer-events: none; display: grid; max-width: 240px; padding: 8px 12px; border-radius: var(--r-row); background: var(--raised); color: var(--text); box-shadow: 0 0 0 0.75px var(--line), var(--sh-pop); }
-.drag-ghost strong { font-size: 13px; font-weight: 700; line-height: 18px; }
-.drag-ghost span { font-size: 11px; color: var(--sub); }
+body.is-dragging-course { user-select: none; -webkit-user-select: none; }
+body.is-dragging-course, body.is-dragging-course * { cursor: grabbing !important; }
+.unassigned-card, .slot-course-item { touch-action: none; user-select: none; -webkit-user-select: none; }
+.drag-ghost { position: fixed; top: 0; left: 0; z-index: 1000; box-sizing: border-box; pointer-events: none; background: var(--raised); box-shadow: 0 0 0 0.75px var(--line), var(--sh-pop); will-change: transform; }
 
 /* ── 과목 검색·필터 ─────────────────── */
 .course-toolbar { display: grid; grid-template-columns: minmax(260px, 1fr) auto; align-items: center; gap: 8px; margin-bottom: 12px; }

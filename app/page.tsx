@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Theme } from "@astryxdesign/core";
 import { neutralTheme } from "@astryxdesign/theme-neutral/built";
 import { Button } from "@astryxdesign/core/Button";
@@ -880,10 +881,19 @@ type DragSession = {
   origin: "sidebar" | "board";
   startX: number;
   startY: number;
+  /* 카드 안에서 잡은 지점과 카드 크기. 떠 있는 카드가 잡은 곳 그대로 따라오게 한다. */
+  grabX: number;
+  grabY: number;
+  width: number;
+  height: number;
   x: number;
   y: number;
   active: boolean;
 };
+
+function dragTransform({ x, y, grabX, grabY }: DragSession): string {
+  return `translate3d(${x - grabX}px, ${y - grabY}px, 0)`;
+}
 
 /* 이미 들었거나 듣는 과목은 어느 학기든 놓을 수 있고, 예정 과목만 개설 학기를 따진다. */
 function canDropInSemester(course: PlannedCourse | null, calendar: 1 | 2): boolean {
@@ -946,6 +956,7 @@ function PlannedView({
   const [drag, setDrag] = useState<DragSession | null>(null);
   const [hoverTarget, setHoverTarget] = useState<string | null>(null);
   const dragRef = useRef<DragSession | null>(null);
+  const ghostRef = useRef<HTMLDivElement | null>(null);
   const assignRef = useRef(onAssignSlot);
   useEffect(() => {
     assignRef.current = onAssignSlot;
@@ -967,7 +978,9 @@ function PlannedView({
       document.body.classList.add("is-dragging-course");
       const next: DragSession = { ...current, x: event.clientX, y: event.clientY, active: true };
       dragRef.current = next;
-      setDrag(next);
+      // 움직일 때마다 화면 전체를 다시 그리지 않고 떠 있는 카드만 옮긴다.
+      if (!current.active) setDrag(next);
+      if (ghostRef.current) ghostRef.current.style.transform = dragTransform(next);
       const target = resolveDropTargetAt(event.clientX, event.clientY, next.course, next.origin);
       setHoverTarget(target?.key ?? null);
     };
@@ -1013,11 +1026,16 @@ function PlannedView({
   ) => {
     if (event.button !== 0) return;
     if ((event.target as HTMLElement).closest("button, select, input")) return;
+    const rect = event.currentTarget.getBoundingClientRect();
     const session: DragSession = {
       course,
       origin,
       startX: event.clientX,
       startY: event.clientY,
+      grabX: event.clientX - rect.left,
+      grabY: event.clientY - rect.top,
+      width: rect.width,
+      height: rect.height,
       x: event.clientX,
       y: event.clientY,
       active: false,
@@ -1025,6 +1043,56 @@ function PlannedView({
     dragRef.current = session;
     setDrag(session);
   };
+
+  /* 목록의 카드와 드래그 중 떠 있는 카드가 같은 내용을 쓴다. */
+  const slotCardBody = (course: PlannedCourse) => (
+    <>
+      <div className="slot-course-lead">
+        <span className="drag-grip" aria-hidden="true"><GripVertical size={13} /></span>
+        <div className="slot-course-info">
+          <strong>{course.name}</strong>
+          <span>
+            <span className="code-cell">{course.code}</span> · {course.sources.join(" · ")}
+          </span>
+          <span className="slot-course-tags">
+            {record && <CourseStatusPill status={course.status} />}
+            {course.status === "예정" && <OfferedSelect course={course} profile={profile} onChange={onOffered} />}
+            {course.conflict && <em className="slot-conflict">이 학기에는 개설되지 않아요</em>}
+          </span>
+        </div>
+      </div>
+      <div className="slot-course-actions">
+        <span className="slot-course-credits">{course.credits}학점</span>
+        <button
+          type="button"
+          className="slot-remove-btn"
+          aria-label={`${course.name} 배정 해제`}
+          title="미배정으로 되돌리기"
+          onClick={() => onAssignSlot(course.id)}
+        >
+          <X size={14} />
+        </button>
+      </div>
+    </>
+  );
+
+  const waitingCardBody = (course: PlannedCourse) => (
+    <>
+      <div className="unassigned-card__top">
+        <span className="unassigned-card__title">
+          <span className="drag-grip" aria-hidden="true"><GripVertical size={14} /></span>
+          <strong>{course.name}</strong>
+        </span>
+        <span className="unassigned-card__credits">{course.credits}학점</span>
+      </div>
+      <div className="unassigned-card__meta">
+        {record && <CourseStatusPill status={course.status} />}
+        {course.status === "예정" && <OfferedSelect course={course} profile={profile} onChange={onOffered} />}
+        <span className="code-cell">{course.code}</span>
+        <span>{course.sources.join(" · ")}</span>
+      </div>
+    </>
+  );
 
   const renderSlotCourses = (courses: PlannedCourse[], year: PlannedYear, semester: 1 | 2) => {
     const slotKey = `${year}-${semester}`;
@@ -1046,32 +1114,7 @@ function PlannedView({
               className={`slot-course-item ${isBeingDragged ? "is-dragging" : ""}`}
               onPointerDown={(event) => handlePointerDown(event, course, "board")}
             >
-              <div className="slot-course-lead">
-                <span className="drag-grip" aria-hidden="true"><GripVertical size={13} /></span>
-                <div className="slot-course-info">
-                  <strong>{course.name}</strong>
-                  <span>
-                    <span className="code-cell">{course.code}</span> · {course.sources.join(" · ")}
-                  </span>
-                  <span className="slot-course-tags">
-                    {record && <CourseStatusPill status={course.status} />}
-                    {course.status === "예정" && <OfferedSelect course={course} profile={profile} onChange={onOffered} />}
-                    {course.conflict && <em className="slot-conflict">이 학기에는 개설되지 않아요</em>}
-                  </span>
-                </div>
-              </div>
-              <div className="slot-course-actions">
-                <span className="slot-course-credits">{course.credits}학점</span>
-                <button
-                  type="button"
-                  className="slot-remove-btn"
-                  aria-label={`${course.name} 배정 해제`}
-                  title="미배정으로 되돌리기"
-                  onClick={() => onAssignSlot(course.id)}
-                >
-                  <X size={14} />
-                </button>
-              </div>
+              {slotCardBody(course)}
             </li>
           );
         })}
@@ -1164,19 +1207,7 @@ function PlannedView({
                     className={`unassigned-card ${isBeingDragged ? "is-dragging" : ""}`}
                     onPointerDown={(event) => handlePointerDown(event, course, "sidebar")}
                   >
-                    <div className="unassigned-card__top">
-                      <span className="unassigned-card__title">
-                        <span className="drag-grip" aria-hidden="true"><GripVertical size={14} /></span>
-                        <strong>{course.name}</strong>
-                      </span>
-                      <span className="unassigned-card__credits">{course.credits}학점</span>
-                    </div>
-                    <div className="unassigned-card__meta">
-                      {record && <CourseStatusPill status={course.status} />}
-                      {course.status === "예정" && <OfferedSelect course={course} profile={profile} onChange={onOffered} />}
-                      <span className="code-cell">{course.code}</span>
-                      <span>{course.sources.join(" · ")}</span>
-                    </div>
+                    {waitingCardBody(course)}
                   </li>
                 );
               })}
@@ -1235,15 +1266,18 @@ function PlannedView({
         </section>
       </div>
 
-      {activeDrag && (
+      {/* 본문 패널은 backdrop-filter가 있어 position: fixed의 기준이 된다. 창 기준으로 놓이게 패널 밖에 그린다. */}
+      {activeDrag && createPortal(
         <div
-          className="drag-ghost"
-          style={{ transform: `translate3d(${activeDrag.x + 14}px, ${activeDrag.y + 14}px, 0)` }}
+          ref={ghostRef}
+          className={`drag-ghost ${activeDrag.origin === "board" ? "slot-course-item" : "unassigned-card"}`}
+          style={{ width: activeDrag.width, height: activeDrag.height, transform: dragTransform(activeDrag) }}
           aria-hidden="true"
+          inert
         >
-          <strong>{activeDrag.course.name}</strong>
-          <span>{activeDrag.course.code} · {activeDrag.course.credits}학점</span>
-        </div>
+          {activeDrag.origin === "board" ? slotCardBody(activeDrag.course) : waitingCardBody(activeDrag.course)}
+        </div>,
+        document.querySelector(".app-shell") ?? document.body,
       )}
     </section>
   );
