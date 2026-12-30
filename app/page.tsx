@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Theme } from "@astryxdesign/core";
 import { neutralTheme } from "@astryxdesign/theme-neutral/built";
 import { Button } from "@astryxdesign/core/Button";
@@ -71,7 +71,7 @@ import {
 } from "../lib/update.ts";
 import { GraduationDashboardCharts } from "./DashboardCharts.tsx";
 import { emojiForRequirement, Tf } from "./Tossface.tsx";
-import { AttentionList, CourseSearch, StatusSegment } from "./Shell.tsx";
+import { AttentionList, CourseSearch, RequirementNote, StatusSegment } from "./Shell.tsx";
 
 type View = "summary" | "planned" | "record" | "primary" | "secondary" | "custom" | "docs" | "settings" | "guide";
 const viewLabels: Record<View, string> = {
@@ -86,6 +86,17 @@ const areas: Array<{ key: string; label: string; icon: typeof House; views: View
   { key: "settings", label: "설정", icon: Settings, views: ["settings"] },
 ];
 type CourseFilter = "전체" | CourseStatus;
+/* 과목 묶음(courseGroup의 key)과 표 제목에 붙일 요건 */
+const groupRequirements: Record<string, string> = {
+  "major-required": "primary-required", "major-elective": "primary-elective",
+  "교양기초-required": "general-base",
+  "대학교양-required": "university-required", "대학교양-elective": "university-elective",
+  "전공탐색-required": "exploration-required", "전공탐색-elective": "exploration-elective",
+};
+const sectionRequirements: Record<string, Array<[id: string, label: string]>> = {
+  "section-primary": [["primary-total", "총학점"]],
+  "section-all": [["medical-count", "총 과목"], ["medical-total", "총학점"]],
+};
 type ProfileDialogMode = "clone" | "blank" | null;
 type SaveState = "idle" | "saving" | "saved" | "error";
 type UpdateState = "idle" | "checking" | "available" | "up-to-date" | "error";
@@ -429,6 +440,12 @@ export default function Home() {
   }
 
   const detailItem = [...report.requirements, ...report.secondRequirements].find((item) => item.id === detailId);
+  const primarySections: CourseSection[] = [
+    { id: "primary", title: "전공과목", courses: localizedPrimary },
+    ...["교양기초", "대학교양", "전공탐색"].map((category) => ({
+      id: category, title: category, courses: generalCourses.filter((course) => course.category === category),
+    })),
+  ];
   const showUpdateBanner = updateInfo !== null && dismissedUpdateVersion !== updateInfo.latestVersion;
 
   return (
@@ -461,9 +478,25 @@ export default function Home() {
             />
             <nav className="app-panel__nav" aria-label="주요 화면">
               {areas.find((area) => area.views.includes(view))!.views.map((key) => (
-                <button key={key} type="button" className="tc-tree__btn" aria-current={view === key ? "page" : undefined} onClick={() => goTo(key)}>
-                  {viewLabels[key]}
-                </button>
+                <Fragment key={key}>
+                  <button type="button" className="tc-tree__btn" aria-current={view === key ? "page" : undefined} onClick={() => goTo(key)}>
+                    {viewLabels[key]}
+                  </button>
+                  {key === "primary" && view === "primary" && (
+                    <ul className="app-panel__sub" aria-label="과목 영역">
+                      {primarySections.map((section) => {
+                        const matched = section.courses.filter((course) => matchesCourse(course, profile, query, courseFilter)).length;
+                        return (
+                          <li key={section.id}>
+                            <button type="button" disabled={!matched} onClick={() => scrollToSection(section.id)}>
+                              <span>{section.title}</span><em>{matched}</em>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </Fragment>
               ))}
             </nav>
             {view === "summary" ? <AttentionList report={report} onDetail={setDetailId} /> : <span className="app-panel__spacer" />}
@@ -565,12 +598,7 @@ export default function Home() {
             title="의공학전공 · 교양 · 전공탐색"
             subtitle={`${report.ruleSet.label} 기준 · 개설학기는 최신 편람(2025)으로 표시해요.`}
             courses={[...localizedPrimary, ...generalCourses]}
-            sections={[
-              { id: "primary", title: "의공학전공", courses: localizedPrimary },
-              { id: "general-base", title: "교양기초", courses: generalCourses.filter((course) => course.category === "교양기초") },
-              { id: "university", title: "대학교양", courses: generalCourses.filter((course) => course.category === "대학교양") },
-              { id: "exploration", title: "전공탐색", courses: generalCourses.filter((course) => course.category === "전공탐색") },
-            ]}
+            sections={primarySections}
             profile={profile}
             query={query}
             filter={courseFilter}
@@ -578,6 +606,8 @@ export default function Home() {
             onFilter={setCourseFilter}
             onStatus={setStatus}
             onOverlapTiming={setOverlapTiming}
+            report={report}
+            onDetail={setDetailId}
           />
         )}
         {view === "secondary" && (
@@ -592,6 +622,8 @@ export default function Home() {
             onFilter={setCourseFilter}
             onStatus={setStatus}
             onOverlapTiming={setOverlapTiming}
+            report={report}
+            onDetail={setDetailId}
             selectedTrack={profile.selectedTrack}
           />
         )}
@@ -1523,6 +1555,29 @@ function CalculationDialog({
 
 type CourseSection = { id: string; title: string; courses: Course[] };
 
+function matchesCourse(course: Course, profile: Profile, query: string, filter: CourseFilter) {
+  const status = profile.statuses[course.id] ?? "미이수";
+  const text = [
+    course.code,
+    course.name,
+    ...(course.historicalNames ?? []),
+    course.cohortNote ?? "",
+    course.category,
+    course.subcategory ?? "",
+    course.department ?? "",
+  ].join(" ").toLowerCase();
+  return (filter === "전체" || status === filter) && text.includes(query.toLowerCase());
+}
+
+/* 위에 고정된 검색 줄만큼 띄워 영역 제목이 가려지지 않게 한다. */
+function scrollToSection(id: string) {
+  const section = document.getElementById(`section-${id}`);
+  if (!section) return;
+  section.style.scrollMarginTop = `${document.querySelector<HTMLElement>(".course-toolbar")?.offsetHeight ?? 0}px`;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  section.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
+}
+
 function CourseView({
   title,
   subtitle,
@@ -1536,7 +1591,11 @@ function CourseView({
   onStatus,
   onOverlapTiming,
   selectedTrack,
+  report,
+  onDetail,
 }: {
+  report: ReturnType<typeof evaluate>;
+  onDetail: (id: string) => void;
   title: string;
   subtitle?: string;
   courses: Course[];
@@ -1550,35 +1609,13 @@ function CourseView({
   selectedTrack?: Track;
   onOverlapTiming: (course: Course, timing: OverlapTiming | "unknown") => void;
 }) {
-  const filterCourses = (items: Course[]) => items.filter((course) => {
-    const status = profile.statuses[course.id] ?? "미이수";
-    const matchesStatus = filter === "전체" || status === filter;
-    const text = [
-      course.code,
-      course.name,
-      ...(course.historicalNames ?? []),
-      course.cohortNote ?? "",
-      course.category,
-      course.subcategory ?? "",
-      course.department ?? "",
-    ].join(" ").toLowerCase();
-    return matchesStatus && text.includes(query.toLowerCase());
-  });
+  const filterCourses = (items: Course[]) => items.filter((course) => matchesCourse(course, profile, query, filter));
   const filtered = filterCourses(courses);
   const visibleSections = (sections ?? [{ id: "all", title, courses }])
     .map((section) => ({ ...section, filtered: filterCourses(section.courses) }))
     .filter((section) => section.filtered.length > 0);
 
   return (
-    <div className="screener">
-    <nav className="screener-nav" aria-label="과목 영역">
-      <small>영역 바로가기</small>
-      {visibleSections.map((section) => (
-        <button key={section.id} type="button" onClick={() => document.getElementById(`section-${section.id}`)?.scrollIntoView({ behavior: "smooth" })}>
-          <span>{section.title}</span><em>{section.filtered.length}</em>
-        </button>
-      ))}
-    </nav>
     <section className="page-content">
       <header className="page-heading">
         <span>
@@ -1625,11 +1662,12 @@ function CourseView({
             onStatus={onStatus}
             onOverlapTiming={onOverlapTiming}
             selectedTrack={selectedTrack}
+            report={report}
+            onDetail={onDetail}
           />
         ))
       )}
     </section>
-    </div>
   );
 }
 
@@ -1651,6 +1689,13 @@ function courseGroup(course: Course, selectedTrack?: Track): CourseGroup {
     : { key: track, label: `다른 Track · ${track}`, tag: "Track", tone: "other", rank: 4 };
 }
 
+function requirementOf(group: CourseGroup) {
+  if (group.tone === "common") return "medical-common";
+  if (group.tone === "track") return "medical-track";
+  // 의공학·교양 묶음이 아닌 필수는 2전공 전공필수다.
+  return groupRequirements[group.key] ?? (group.tone === "required" ? "medical-required" : undefined);
+}
+
 function CourseTable({
   id,
   title,
@@ -1659,7 +1704,11 @@ function CourseTable({
   onStatus,
   onOverlapTiming,
   selectedTrack,
+  report,
+  onDetail,
 }: {
+  report: ReturnType<typeof evaluate>;
+  onDetail: (id: string) => void;
   id: string;
   title: string;
   courses: Course[];
@@ -1681,7 +1730,10 @@ function CourseTable({
     <section className="table-section surface-card" id={id}>
       <header className="section-header">
         <h2>{title}</h2>
-        <span>{courses.length}개 과목</span>
+        <span className="section-header__side">
+          {sectionRequirements[id]?.map(([key, label]) => <RequirementNote key={key} report={report} id={key} label={label} onDetail={onDetail} />)}
+          <span>{courses.length}개 과목</span>
+        </span>
       </header>
       <div className="table-scroll">
         <table className="data-table course-table">
@@ -1700,9 +1752,12 @@ function CourseTable({
           <tbody key={group.key} className={`course-group course-group--${group.tone}`}>
             <tr className="group-row">
               <th colSpan={hasOverlap ? 7 : 6} scope="colgroup">
-                <span className="group-title">{group.label}</span>
-                <span className="group-meta">
-                  {group.courses.length}과목 · 이수 {group.courses.filter((course) => profile.statuses[course.id] === "이수").length}
+                <span className="group-line">
+                  <span className="group-title">{group.label}</span>
+                  <span className="group-meta">
+                    {group.courses.length}과목 · 이수 {group.courses.filter((course) => profile.statuses[course.id] === "이수").length}
+                  </span>
+                  {requirementOf(group) && <RequirementNote report={report} id={requirementOf(group)!} onDetail={onDetail} />}
                 </span>
               </th>
             </tr>

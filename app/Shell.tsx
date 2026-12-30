@@ -3,10 +3,10 @@
 /* 앱 틀의 부품: 확인할 요건 목록, 과목 검색 창, 상태 세그먼트. 표시 전용이다. */
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Search } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
 import { Tf } from "./Tossface.tsx";
 import { statusOptions, type Course, type CourseStatus } from "../lib/catalog.ts";
-import type { evaluate, RequirementState } from "../lib/evaluate.ts";
+import type { evaluate, RequirementResult, RequirementState } from "../lib/evaluate.ts";
 
 type Report = ReturnType<typeof evaluate>;
 
@@ -43,6 +43,35 @@ export function AttentionList({ report, onDetail }: { report: Report; onDetail: 
         </ul>
       ) : <p>모든 요건이 충족·충족예정이에요 <Tf>🎉</Tf></p>}
     </section>
+  );
+}
+
+/** "2과목 / 6학점 부족"은 "2과목 부족"처럼 아직 남은 첫 단위만 쓴다. */
+function shortageText(shortage: string) {
+  if (!shortage.includes(" / ")) return shortage.split(" · ")[0];
+  const left = shortage.replace(/ 부족$/, "").split(" / ").filter((part) => !/^0\D/.test(part));
+  return `${left[0]} 부족`;
+}
+
+const badgeTone: Record<RequirementState, string> = { "충족": "success", "충족예정": "accent", "부족": "warning", "확인 필요": "danger" };
+const noteEmoji: Record<RequirementState, string> = { "충족": "✅", "충족예정": "⏳", "부족": "⚠️", "확인 필요": "⚠️" };
+
+/** 과목 묶음 제목 줄의 요건 버튼. 핵심만 보여주고, 누르면 계산 상세가 열린다. */
+export function RequirementNote({ report, id, label, onDetail }: { report: Report; id: string; label?: string; onDetail: (id: string) => void }) {
+  const item: RequirementResult | undefined = [...report.requirements, ...report.secondRequirements].find((entry) => entry.id === id);
+  if (!item) return null;
+  // 전공필수는 엔진 문구가 "지정과목 확인"이라 남은 과목 수로 바꿔 보여준다.
+  const [done, all] = (item.projectedDisplay ?? "").match(/^(\d+)\/(\d+)/)?.slice(1).map(Number) ?? [];
+  const text = item.state === "확인 필요" ? "이수 시점 확인"
+    : item.state !== "부족" ? item.state
+    : all > done ? `${all - done}과목 부족` : shortageText(item.shortage);
+  return (
+    <button type="button" className={`tc-badge tc-badge--${badgeTone[item.state]} req-note`} aria-label={`${item.label} ${text}, 자세히 보기`} title="눌러서 자세히 보기" onClick={() => onDetail(id)}>
+      <Tf>{noteEmoji[item.state]}</Tf>
+      {label && <span className="req-note__label">{label}</span>}
+      {text}
+      <ChevronRight size={13} aria-hidden="true" />
+    </button>
   );
 }
 
