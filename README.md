@@ -70,7 +70,7 @@
 - **추가 과목 직접 등록**: 편람에 고정된 과목 외 수강 과목도 `추가 과목` 화면에서 등록해 총 졸업학점과 3000단위 학점에 포함할 수 있습니다.
 
 <div align="center">
-<img src="docs/screenshots/courses.png" width="880" alt="필수·선택으로 묶인 과목표와 중복 과목 이수 시점 선택">
+<img src="docs/screenshots/courses.png" width="880" alt="묶음 제목 줄에 요건 상태가 표시되는 과목표와 중복 과목 이수 시점 선택">
 </div>
 
 ---
