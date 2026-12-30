@@ -1,6 +1,6 @@
 [package]
 name = "graduation-planner"
-version = "0.6.1"
+version = "0.6.2"
 description = "Yonsei Mirae graduation requirements planner"
 authors = ["Graduation Planner"]
 edition = "2021"
